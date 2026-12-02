@@ -1,22 +1,36 @@
 {
   "schema_version": 1,
-  "started_at": "2026-12-01T07:05:12.119142+00:00",
-  "run_id": "46595450083",
+  "started_at": "2026-12-02T04:45:13.386016+00:00",
+  "run_id": "46812057529",
   "run_attempt": "1",
   "sha": "7841f5b625a74c7e12828fd9277c09f92a3ab10a",
-  "manifest_fingerprint": "c1923c7373ab3f7c4d12481b258cf2d107dda69345bfe8ca64f28fd1c5a8a9d0",
+  "manifest_fingerprint": "7c4dfa6473e96ab1354ae01a21ea392bfd577a6d560e4fde9b0ac14ec4d70ba3",
   "validation": "verified",
-  "expected": 50,
-  "managed": 50,
-  "created": 0,
+  "expected": 49,
+  "managed": 48,
+  "created": 1,
   "updated": 0,
   "deleted": 0,
-  "unchanged": 50,
+  "unchanged": 48,
   "conflicts": 0,
   "verified": true,
   "errors": [],
-  "changes": [],
-  "planned": [],
+  "changes": [
+    {
+      "kind": "create",
+      "date": "2026-12-02",
+      "start": "10:00",
+      "subject": "Встреча с заведующим кафедрой Сетухой А.В."
+    }
+  ],
+  "planned": [
+    {
+      "kind": "create",
+      "date": "2026-12-02",
+      "start": "10:00",
+      "subject": "Встреча с заведующим кафедрой Сетухой А.В."
+    }
+  ],
   "mode": "apply",
   "status": "success"
 }
