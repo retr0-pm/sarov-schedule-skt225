@@ -1,22 +1,96 @@
 {
   "schema_version": 1,
-  "started_at": "2026-12-02T17:31:19.555506+00:00",
-  "run_id": "46933570121",
+  "started_at": "2026-12-03T19:36:39.814113+00:00",
+  "run_id": "47186766133",
   "run_attempt": "1",
   "sha": "7841f5b625a74c7e12828fd9277c09f92a3ab10a",
-  "manifest_fingerprint": "22cad4ccebfd21925c026d88711edd2db1afb0812ecfa129c151c478b4f1ed85",
+  "manifest_fingerprint": "17b21818266280842edb1951a872334c5a61f24e17e2a1bab32bd28b8ec5a900",
   "validation": "verified",
-  "expected": 53,
-  "managed": 53,
-  "created": 0,
-  "updated": 0,
+  "expected": 54,
+  "managed": 50,
+  "created": 4,
+  "updated": 2,
   "deleted": 0,
-  "unchanged": 53,
+  "unchanged": 48,
   "conflicts": 0,
   "verified": true,
   "errors": [],
-  "changes": [],
-  "planned": [],
+  "changes": [
+    {
+      "kind": "update",
+      "date": "2026-12-10",
+      "start": "15:00",
+      "subject": "История и методология прикладной математики и информатики"
+    },
+    {
+      "kind": "update",
+      "date": "2026-12-11",
+      "start": "18:30",
+      "subject": "Спецсеминар «Параллельные вычисления и анализ алгоритмов»"
+    },
+    {
+      "kind": "create",
+      "date": "2026-12-08",
+      "start": "15:00",
+      "subject": "Основы теории графов"
+    },
+    {
+      "kind": "create",
+      "date": "2026-12-08",
+      "start": "09:00",
+      "subject": "Основы теории графов"
+    },
+    {
+      "kind": "create",
+      "date": "2026-12-08",
+      "start": "10:45",
+      "subject": "Основы теории графов"
+    },
+    {
+      "kind": "create",
+      "date": "2026-12-08",
+      "start": "12:30",
+      "subject": "Основы теории графов"
+    }
+  ],
+  "planned": [
+    {
+      "kind": "update",
+      "date": "2026-12-10",
+      "start": "15:00",
+      "subject": "История и методология прикладной математики и информатики"
+    },
+    {
+      "kind": "update",
+      "date": "2026-12-11",
+      "start": "18:30",
+      "subject": "Спецсеминар «Параллельные вычисления и анализ алгоритмов»"
+    },
+    {
+      "kind": "create",
+      "date": "2026-12-08",
+      "start": "15:00",
+      "subject": "Основы теории графов"
+    },
+    {
+      "kind": "create",
+      "date": "2026-12-08",
+      "start": "09:00",
+      "subject": "Основы теории графов"
+    },
+    {
+      "kind": "create",
+      "date": "2026-12-08",
+      "start": "10:45",
+      "subject": "Основы теории графов"
+    },
+    {
+      "kind": "create",
+      "date": "2026-12-08",
+      "start": "12:30",
+      "subject": "Основы теории графов"
+    }
+  ],
   "mode": "apply",
   "status": "success"
 }
