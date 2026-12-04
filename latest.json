@@ -1,22 +1,36 @@
 {
   "schema_version": 1,
-  "started_at": "2026-12-04T10:18:20.539599+00:00",
-  "run_id": "47314570398",
+  "started_at": "2026-12-04T19:45:31.015597+00:00",
+  "run_id": "47411528959",
   "run_attempt": "1",
   "sha": "7841f5b625a74c7e12828fd9277c09f92a3ab10a",
-  "manifest_fingerprint": "cba21399f56c4e0e61c341bc9dbb43ef3a06f919a094cf48a02fde6cc5e1c683",
+  "manifest_fingerprint": "ab8a13d6e437b95a3ec8cf2c7e399c434dfb320e66dd097dd7a11fe0af217213",
   "validation": "verified",
-  "expected": 52,
-  "managed": 52,
+  "expected": 50,
+  "managed": 50,
   "created": 0,
-  "updated": 0,
+  "updated": 1,
   "deleted": 0,
-  "unchanged": 52,
+  "unchanged": 49,
   "conflicts": 0,
   "verified": true,
   "errors": [],
-  "changes": [],
-  "planned": [],
+  "changes": [
+    {
+      "kind": "update",
+      "date": "2026-12-11",
+      "start": "18:30",
+      "subject": "Спецсеминар «Параллельные вычисления и анализ алгоритмов»"
+    }
+  ],
+  "planned": [
+    {
+      "kind": "update",
+      "date": "2026-12-11",
+      "start": "18:30",
+      "subject": "Спецсеминар «Параллельные вычисления и анализ алгоритмов»"
+    }
+  ],
   "mode": "apply",
   "status": "success"
 }
