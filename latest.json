@@ -1,34 +1,80 @@
 {
   "schema_version": 1,
-  "started_at": "2026-12-04T06:08:38.095697+00:00",
-  "run_id": "47278947517",
+  "started_at": "2026-12-04T15:07:04.383714+00:00",
+  "run_id": "47361114270",
   "run_attempt": "1",
   "sha": "7841f5b625a74c7e12828fd9277c09f92a3ab10a",
-  "manifest_fingerprint": "431cd089c0325ff499242949f1b1cab688022ecb6e1f512f327d02dd4db15526",
+  "manifest_fingerprint": "1c81ec03aa0e64e7f9b8aefd278b570f87c498eec0571d74b77cf2d681a504b2",
   "validation": "verified",
-  "expected": 43,
-  "managed": 43,
-  "created": 0,
-  "updated": 1,
-  "deleted": 0,
-  "unchanged": 42,
+  "expected": 40,
+  "managed": 39,
+  "created": 2,
+  "updated": 2,
+  "deleted": 1,
+  "unchanged": 36,
   "conflicts": 0,
   "verified": true,
   "errors": [],
   "changes": [
     {
       "kind": "update",
-      "date": "2026-12-08",
-      "start": "18:30",
-      "subject": "Спецсеминар «Вычислительная гидродинамика»"
+      "date": "2026-12-11",
+      "start": "16:45",
+      "subject": "Иностранный язык"
+    },
+    {
+      "kind": "update",
+      "date": "2026-12-07",
+      "start": "16:45",
+      "subject": "Методы численного решения уравнений гиперболического типа"
+    },
+    {
+      "kind": "create",
+      "date": "2026-12-25",
+      "start": "15:00",
+      "subject": "Современная философия и методология науки (зачет)"
+    },
+    {
+      "kind": "create",
+      "date": "2026-12-07",
+      "start": "12:30",
+      "subject": "12:00 – 16:30 Встреча с представителями ФГУП «НИТИ имени А.П. Александрова» и АО «НИИЭФА»"
+    },
+    {
+      "kind": "delete",
+      "date": "2026-12-11",
+      "start": "16:45"
     }
   ],
   "planned": [
     {
       "kind": "update",
-      "date": "2026-12-08",
-      "start": "18:30",
-      "subject": "Спецсеминар «Вычислительная гидродинамика»"
+      "date": "2026-12-11",
+      "start": "16:45",
+      "subject": "Иностранный язык"
+    },
+    {
+      "kind": "update",
+      "date": "2026-12-07",
+      "start": "16:45",
+      "subject": "Методы численного решения уравнений гиперболического типа"
+    },
+    {
+      "kind": "create",
+      "date": "2026-12-25",
+      "start": "15:00",
+      "subject": "Современная философия и методология науки (зачет)"
+    },
+    {
+      "kind": "create",
+      "date": "2026-12-07",
+      "start": "12:30",
+      "subject": "12:00 – 16:30 Встреча с представителями ФГУП «НИТИ имени А.П. Александрова» и АО «НИИЭФА»"
+    },
+    {
+      "kind": "delete",
+      "date": "2026-12-11",
+      "start": "16:45"
     }
   ],
   "mode": "apply",
