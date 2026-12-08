@@ -1,36 +1,22 @@
 {
   "schema_version": 1,
-  "started_at": "2026-12-08T03:36:01.873848+00:00",
-  "run_id": "47979994361",
+  "started_at": "2026-12-08T15:36:42.632565+00:00",
+  "run_id": "48095561485",
   "run_attempt": "1",
   "sha": "7841f5b625a74c7e12828fd9277c09f92a3ab10a",
   "manifest_fingerprint": "0f41e48859b5e6e9516d778a1e1fb9becbddb1b4590cfedff4e0fbfec85a7c23",
   "validation": "verified",
-  "expected": 46,
-  "managed": 45,
-  "created": 1,
+  "expected": 38,
+  "managed": 38,
+  "created": 0,
   "updated": 0,
   "deleted": 0,
-  "unchanged": 45,
+  "unchanged": 38,
   "conflicts": 0,
   "verified": true,
   "errors": [],
-  "changes": [
-    {
-      "kind": "create",
-      "date": "2026-12-12",
-      "start": "10:45",
-      "subject": "Особенности практического исполь зования нейронных сетей"
-    }
-  ],
-  "planned": [
-    {
-      "kind": "create",
-      "date": "2026-12-12",
-      "start": "10:45",
-      "subject": "Особенности практического исполь зования нейронных сетей"
-    }
-  ],
+  "changes": [],
+  "planned": [],
   "mode": "apply",
   "status": "success"
 }
