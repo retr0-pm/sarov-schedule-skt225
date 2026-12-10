@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "started_at": "2026-12-09T14:59:33.152666+00:00",
-  "run_id": "48330531588",
+  "started_at": "2026-12-10T05:45:39.307057+00:00",
+  "run_id": "48481932392",
   "run_attempt": "1",
   "sha": "7841f5b625a74c7e12828fd9277c09f92a3ab10a",
   "manifest_fingerprint": "0383fe64a6e96f7b0a2433f35609000a703f427356cba9cfa201b4a94c2afd47",
@@ -9,28 +9,14 @@
   "expected": 35,
   "managed": 35,
   "created": 0,
-  "updated": 1,
+  "updated": 0,
   "deleted": 0,
-  "unchanged": 34,
+  "unchanged": 35,
   "conflicts": 0,
   "verified": true,
   "errors": [],
-  "changes": [
-    {
-      "kind": "update",
-      "date": "2026-12-10",
-      "start": "15:00",
-      "subject": "История и методология прикладной математики и информатики"
-    }
-  ],
-  "planned": [
-    {
-      "kind": "update",
-      "date": "2026-12-10",
-      "start": "15:00",
-      "subject": "История и методология прикладной математики и информатики"
-    }
-  ],
+  "changes": [],
+  "planned": [],
   "mode": "apply",
   "status": "success"
 }
