@@ -65,13 +65,13 @@ jobs:
       - name: Run offline tests
         run: python -m unittest discover -s tests -v
 
-      - name: Fetch complete first-course schedule
+      - name: Fetch four verified weeks from the public schedule
         run: sarov-schedule-fetch --course 1 --output output
 
-      - name: Validate downloaded PDFs
+      - name: Validate source snapshots
         run: sarov-schedule-validate --profile vm126 output
 
-      - name: Recognize VM-126 schedule and apply vm126-v1 rules
+      - name: Build VM-126 schedule and apply group filters
         run: sarov-schedule-recognize --profile vm126 output
 
       - name: Validate structured schedule

@@ -33,7 +33,10 @@ def normalize_subject(value: str) -> str:
 
 def _seminar_title(normalized: str) -> str | None:
     match = re.match(r"^спецсеминар\s*[\"']?\s*(.*?)\s*[\"']?$", normalized)
-    return match.group(1).strip(" \"'.,;:") if match else None
+    if not match:
+        return None
+    title = re.sub(r"\s*\((?:первый|второй|[12])\s+курс\)$", "", match.group(1))
+    return title.strip(" \"'.,;:")
 
 
 @dataclass(frozen=True)
@@ -55,7 +58,7 @@ def apply_skt225_rules(subject: str, lesson_type: str | None = None) -> RuleDeci
             return RuleDecision(True, "allowed_special_seminar", normalized)
         return RuleDecision(False, "excluded_special_seminar", normalized)
 
-    if normalized in _EXCLUDED_SUBJECTS:
+    if re.sub(r"^спецкурс\s*[:–-]?\s+", "", normalized) in _EXCLUDED_SUBJECTS:
         return RuleDecision(False, "excluded_subject", normalized)
     return RuleDecision(True, "included", normalized)
 

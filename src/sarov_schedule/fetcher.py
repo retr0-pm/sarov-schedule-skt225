@@ -19,6 +19,8 @@ from urllib3.util.retry import Retry
 
 BASE_URL = "https://sarov.msu.ru"
 SCHEDULE_URL = f"{BASE_URL}/raspisanie"
+PUBLIC_SCHEDULE_URL = f"{BASE_URL}/education/schedule"
+PUBLIC_API_URL = f"{BASE_URL}/api/public/schedule"
 COURSE = 2
 DEFAULT_MAX_PDF_BYTES = 50 * 1024 * 1024
 MAX_PAGE_BYTES = 5 * 1024 * 1024
@@ -299,6 +301,24 @@ class ScheduleDownloader:
         if not data.startswith(b"%PDF-"):
             raise FetchError(f"Файл {url} не имеет сигнатуры PDF")
         return data, content_type, final_url
+
+    def fetch_public_date(self, course: int, day: str) -> dict[str, Any]:
+        try:
+            with self.session.get(
+                PUBLIC_API_URL, params={"course": course, "date": day},
+                headers={"Accept": "application/json"},
+                timeout=(CONNECT_TIMEOUT_SECONDS, READ_TIMEOUT_SECONDS),
+                allow_redirects=False, stream=True,
+            ) as response:
+                response.raise_for_status()
+                if response.status_code != 200 or _content_type(response.headers) != "application/json":
+                    raise FetchError(f"Неожиданный ответ API расписания за {day}")
+                result = json.loads(self._read_response(response, limit=MAX_PAGE_BYTES))
+        except (requests.RequestException, ValueError) as exc:
+            raise FetchError(f"Не удалось загрузить расписание курса {course} за {day}: {exc}") from exc
+        if not isinstance(result, dict):
+            raise FetchError(f"Некорректный JSON расписания за {day}")
+        return result
 
 
 def _safe_filename(source_url: str, index: int, week_number: int | None) -> str:

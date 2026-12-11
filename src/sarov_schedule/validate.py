@@ -8,6 +8,7 @@ from typing import Any
 
 from .fetcher import FetchError
 from .profiles import PROFILES, SKT225, Profile
+from .public_schedule import PUBLIC_FORMAT, check_manifest, read_week
 from .recognizer import RecognitionError, validate_schedule
 
 
@@ -21,9 +22,15 @@ def validate_artifact(
         raise FetchError(f"Невозможно прочитать {manifest_path}: {exc}") from exc
 
     files = manifest.get("files")
+    source_format = manifest.get("source_format")
+    if source_format not in (None, PUBLIC_FORMAT):
+        raise FetchError("Неподдерживаемый формат манифеста")
+    is_public = source_format == PUBLIC_FORMAT
     if not isinstance(files, list) or not files:
-        raise FetchError("Манифест не содержит PDF")
-    if manifest.get("pdf_count") != len(files):
+        raise FetchError("Манифест не содержит исходных файлов")
+    if is_public:
+        check_manifest(manifest, profile)
+    elif manifest.get("pdf_count") != len(files):
         raise FetchError("pdf_count не совпадает с количеством записей")
 
     expected_names = {"manifest.json"}
@@ -37,12 +44,14 @@ def validate_artifact(
             data = path.read_bytes()
         except OSError as exc:
             raise FetchError(f"Нет файла {filename}: {exc}") from exc
-        if not data.startswith(b"%PDF-"):
+        if not is_public and not data.startswith(b"%PDF-"):
             raise FetchError(f"Неверная сигнатура {filename}")
         if len(data) != item.get("size_bytes"):
             raise FetchError(f"Неверный размер {filename}")
         if hashlib.sha256(data).hexdigest() != item.get("sha256"):
             raise FetchError(f"Неверная SHA-256 {filename}")
+        if is_public:
+            read_week(path, item, manifest, profile)
 
     schedule_path = output_dir / "schedule.json"
     ambiguities_path = output_dir / "ambiguities.json"
@@ -89,7 +98,10 @@ def main() -> None:
         manifest = validate_artifact(args.output, require_schedule=args.require_schedule, profile=PROFILES[args.profile])
     except FetchError as exc:
         raise SystemExit(f"Артефакт некорректен: {exc}") from exc
-    print(f"Проверено PDF: {manifest['pdf_count']}")
+    if manifest.get("source_format") == PUBLIC_FORMAT:
+        print(f"Проверено недельных снимков API: {manifest['json_count']}")
+    else:
+        print(f"Проверено PDF: {manifest['pdf_count']}")
     if "schedule" in manifest:
         summary = manifest["schedule"]
         print(

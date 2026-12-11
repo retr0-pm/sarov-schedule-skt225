@@ -9,7 +9,9 @@ from datetime import date, datetime, time, timezone
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
+from .fetcher import FetchError
 from .profiles import SKT225, Profile
+from .public_schedule import PUBLIC_FORMAT, read_week, week_dates
 from .rules import apply_skt225_rules, apply_vm126_rules, normalize_subject
 
 GROUP = SKT225.group
@@ -575,6 +577,9 @@ def build_schedule(
     previous_schedule, previous_digest = _load_previous_schedule(previous_schedule_path)
     if previous_schedule is not None and previous_schedule.get("group") != profile.group:
         raise RecognitionError("Предыдущее расписание относится к другой группе")
+    is_public = manifest.get("source_format") == PUBLIC_FORMAT
+    source_name = "source_file" if is_public else "source_pdf"
+    source_hash = "source_sha256" if is_public else "source_pdf_sha256"
     previous_verified_weeks = {
         item.get("week_id") for item in (previous_schedule or {}).get("weeks", []) if item.get("status") == "verified"
     }
@@ -590,43 +595,50 @@ def build_schedule(
         if not isinstance(filename, str) or not isinstance(sha256, str):
             raise RecognitionError("В manifest.json есть неполная запись PDF")
         path = output_dir / filename
-        page_results = [
-            recognize_page_geometry(geometry, semester=semester, source_pdf=filename, group=profile.group)
-            for geometry in geometry_loader(path)
-        ]
-        dates = [result.page_date for result in page_results if result.page_date is not None]
+        if is_public:
+            try:
+                raw_events = read_week(path, item, manifest, profile)
+            except FetchError as exc:
+                raise RecognitionError(str(exc)) from exc
+            dates = week_dates(date.fromisoformat(item["week_start"]))
+            for index, event in enumerate(raw_events, 1):
+                event.update(source_file=filename, source_locator=f"{filename}:entry-{index}")
+            flat_ambiguities = []
+        else:
+            page_results = [
+                recognize_page_geometry(geometry, semester=semester, source_pdf=filename, group=profile.group)
+                for geometry in geometry_loader(path)
+            ]
+            dates = [result.page_date for result in page_results if result.page_date is not None]
+            raw_events = [event for result in page_results for event in result.raw_events]
+            flat_ambiguities = [ambiguity for result in page_results for ambiguity in result.ambiguities]
         if not dates:
-            all_ambiguities.extend(
-                ambiguity for result in page_results for ambiguity in result.ambiguities
-            )
             raise RecognitionError(f"Ни на одной странице {filename} не определена дата")
-        flat_ambiguities = [ambiguity for result in page_results for ambiguity in result.ambiguities]
         week_id = _week_id(dates)
         included_for_week: list[dict[str, Any]] = []
         excluded_for_week: list[dict[str, Any]] = []
-        for result in page_results:
-            for event in result.raw_events:
-                event["source_pdf_sha256"] = sha256
-                event["week_id"] = week_id
-                subject, lesson_type = event["subject"], event.get("lesson_type")
-                if profile == SKT225:
-                    decision = apply_skt225_rules(subject, lesson_type)
-                else:
-                    decision = apply_vm126_rules(subject, lesson_type, teacher=event.get("teacher"))
-                if decision.include:
-                    included_for_week.append(event)
-                else:
-                    excluded_for_week.append(
-                        {
-                            "week_id": week_id,
-                            "date": event["date"],
-                            "lesson_number": event["lesson_number"],
-                            "subject": event["subject"],
-                            "reason": decision.reason,
-                            "source_pdf": filename,
-                            "source_locator": event["source_locator"],
-                        }
-                    )
+        for event in raw_events:
+            event[source_hash] = sha256
+            event["week_id"] = week_id
+            subject, lesson_type = event["subject"], event.get("lesson_type")
+            if profile == SKT225:
+                decision = apply_skt225_rules(subject, lesson_type)
+            else:
+                decision = apply_vm126_rules(subject, lesson_type, teacher=event.get("teacher"))
+            if decision.include:
+                included_for_week.append(event)
+            else:
+                excluded_for_week.append(
+                    {
+                        "week_id": week_id,
+                        "date": event["date"],
+                        "lesson_number": event["lesson_number"],
+                        "subject": event["subject"],
+                        "reason": decision.reason,
+                        source_name: filename,
+                        "source_locator": event["source_locator"],
+                    }
+                )
         status = "ambiguous" if flat_ambiguities else "verified"
         for event in included_for_week:
             event["recognition_status"] = status if status == "ambiguous" else "verified"
@@ -634,8 +646,8 @@ def build_schedule(
             {
                 "week_id": week_id,
                 "week_number": item.get("week_number"),
-                "source_pdf": filename,
-                "source_pdf_sha256": sha256,
+                source_name: filename,
+                source_hash: sha256,
                 "status": status,
                 "safe_for_deletions": status == "verified",
                 "included_count": len(included_for_week),
@@ -661,9 +673,15 @@ def build_schedule(
     week_by_id = {item["week_id"]: item for item in week_records}
     for event in all_events:
         series_id = _series_id(event)
+        event["series_id"] = series_id
+        if is_public:
+            # API rows have no persistent ID. Keep dates and slots independent of the rolling window.
+            row_key = [event[key] for key in ("date", "start", "end", "lesson_number", "subgroup", "room")]
+            encoded = json.dumps([profile.group, series_id, *row_key], ensure_ascii=False).encode("utf-8")
+            event["source_id"] = profile.rules_version + "-" + hashlib.sha256(encoded).hexdigest()[:24]
+            continue
         key = (event["week_id"], series_id)
         occurrences[key] += 1
-        event["series_id"] = series_id
         event["source_id"] = _source_id(
             academic_year=academic_year,
             semester=semester,
@@ -710,6 +728,8 @@ def build_schedule(
             else None
         ),
     }
+    if is_public:
+        schedule["source_format"] = PUBLIC_FORMAT
     validate_schedule(schedule, manifest, profile=profile)
     return schedule
 
@@ -742,6 +762,11 @@ def validate_schedule(schedule: dict[str, Any], manifest: dict[str, Any], *, pro
         raise RecognitionError("Манифест относится к другому курсу")
     if schedule["manifest_fingerprint"] != _manifest_fingerprint(manifest):
         raise RecognitionError("schedule.json относится к другому manifest.json")
+    if schedule.get("source_format") != manifest.get("source_format"):
+        raise RecognitionError("Не совпадает формат исходного расписания")
+    is_public = schedule.get("source_format") == PUBLIC_FORMAT
+    source_name = "source_file" if is_public else "source_pdf"
+    source_hash = "source_sha256" if is_public else "source_pdf_sha256"
     if not isinstance(schedule["events"], list) or not isinstance(schedule["weeks"], list):
         raise RecognitionError("events и weeks должны быть массивами")
 
@@ -761,8 +786,8 @@ def validate_schedule(schedule: dict[str, Any], manifest: dict[str, Any], *, pro
             "teacher",
             "room",
             "lesson_type",
-            "source_pdf",
-            "source_pdf_sha256",
+            source_name,
+            source_hash,
             "week_id",
             "recognition_status",
         }
@@ -790,9 +815,9 @@ def validate_schedule(schedule: dict[str, Any], manifest: dict[str, Any], *, pro
         )
         if not (valid_lesson or valid_span):
             raise RecognitionError(f"Некорректный lesson_number у {event['source_id']}")
-        source = manifest_files.get(event["source_pdf"])
-        if source is None or source.get("sha256") != event["source_pdf_sha256"]:
-            raise RecognitionError(f"Событие ссылается на неизвестный PDF: {event['source_id']}")
+        source = manifest_files.get(event[source_name])
+        if source is None or source.get("sha256") != event[source_hash]:
+            raise RecognitionError(f"Событие ссылается на неизвестный исходный файл: {event['source_id']}")
         if event["week_id"] not in week_ids:
             raise RecognitionError(f"Событие ссылается на неизвестную неделю: {event['source_id']}")
         if event["recognition_status"] not in {"verified", "ambiguous"}:
