@@ -183,8 +183,13 @@ def reconcile(calendar: Calendar, schedule: dict, mode: str, report: dict,
         report["status"] = "conflict"
         return
     report["planned"] = [op.public() for op in plan.operations]
+    if plan.migration_review:
+        report["errors"].append("pdf_migration_cancellation_requires_review")
     if mode == "dry-run":
         report["status"] = "dry_run"
+        return
+    if plan.migration_review:
+        report["status"] = "review_required"
         return
 
     if plan.operations:
@@ -264,7 +269,7 @@ def main() -> None:
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fp:
             fp.write(summary)
-    if report["status"] in ("error", "conflict"):
+    if report["status"] in ("error", "conflict", "review_required"):
         raise SystemExit(1)
 
 

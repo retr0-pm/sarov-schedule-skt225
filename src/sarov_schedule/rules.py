@@ -10,6 +10,7 @@ _EXCLUDED_SUBJECTS = {
     "особенности нейронных сетей",
     "особенности практического использования нейронных сетей",
     "решение нелинейных дифференциальных уравнений",
+    "решение нду",
     "нелинейные дифференциальные уравнения",
 }
 _ALLOWED_SPECIAL_SEMINAR = "параллельные вычисления и анализ алгоритмов"
@@ -58,7 +59,8 @@ def apply_skt225_rules(subject: str, lesson_type: str | None = None) -> RuleDeci
             return RuleDecision(True, "allowed_special_seminar", normalized)
         return RuleDecision(False, "excluded_special_seminar", normalized)
 
-    if re.sub(r"^спецкурс\s*[:–-]?\s+", "", normalized) in _EXCLUDED_SUBJECTS:
+    subject_name = re.sub(r"^спецкурс\s*[:–-]?\s+", "", normalized).replace("исполь зования", "использования")
+    if subject_name in _EXCLUDED_SUBJECTS:
         return RuleDecision(False, "excluded_subject", normalized)
     return RuleDecision(True, "included", normalized)
 

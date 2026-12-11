@@ -153,6 +153,7 @@ class Plan:
     unchanged: int = 0
     operations: list[Operation] = field(default_factory=list)
     conflicts: list[str] = field(default_factory=list)
+    migration_review: bool = False
 
 
 def matches(old: Existing, desired: dict) -> bool:
@@ -166,6 +167,74 @@ def matches(old: Existing, desired: dict) -> bool:
         and human_field(old.raw, "Подгруппа") == (desired.get("subgroup") or "")
         and human_field(old.raw, "Примечание") == (desired.get("public_details") or "")
     )
+
+
+def teacher_key(teacher: str) -> str:
+    name = normalize_subject(teacher)
+    abbreviated = re.fullmatch(r"([а-я])\.\s*([а-я])\.\s*([а-я-]+)", name)
+    if abbreviated:
+        first, middle, last = abbreviated.groups()
+        return f"{last} {first}{middle}"
+    full = re.fullmatch(r"([а-я-]+) ([а-я])[а-я-]+ ([а-я])[а-я-]+", name)
+    if full:
+        last, first, middle = full.groups()
+        return f"{last} {first}{middle}"
+    return name
+
+
+def lesson_content_key(subject: str, teacher: str, room: str, kind: str, subgroup: str, notes: str) -> tuple:
+    title = subject_at_slot(subject)
+    title = re.sub(r"^спецкурс\s*[:–-]?\s+", "", title)
+    if not kind:
+        old_kind = re.search(r"\((семинар|лекция|практика|зач[её]т|экзамен)\)\s*$", subject, re.I)
+        kind = old_kind[1] if old_kind else ""
+    kind = normalize_subject(kind)
+    teachers = []
+    online = set()
+    for name in teacher.split(","):
+        plain = re.sub(r"\s*\((?:онлайн|online)\)\s*$", "", name, flags=re.I)
+        if plain.strip():
+            key = teacher_key(plain)
+            teachers.append(key)
+            if plain != name:
+                online.add(key)
+    notes_key = normalize_subject(notes)
+    if notes_key.startswith("онлайн:"):
+        online_teachers = {teacher_key(name) for name in notes_key.removeprefix("онлайн:").split(",")}
+        if online_teachers <= set(teachers):
+            online.update(online_teachers)
+            notes_key = ""
+    if notes_key == kind:
+        notes_key = ""
+    room_key = re.sub(r"^аудитория\s+", "", normalize_subject(room))
+    return title, tuple(sorted(teachers)), room_key, kind, subgroup, tuple(sorted(online)), notes_key
+
+
+def keep_matching_legacy_events(plan: Plan, missing: dict[str, dict], stale: dict[str, Existing]) -> None:
+    """Keep a unique PDF event when the API describes the same lesson in another format."""
+    existing_by_content = defaultdict(list)
+    desired_by_content = defaultdict(list)
+    for key, old in stale.items():
+        if week_bounds(old.markers["week_id"])[1].weekday() == 6:
+            continue
+        content = lesson_content_key(
+            old.raw["summary"], human_field(old.raw, "Преподаватель"), old.raw.get("location") or "",
+            human_field(old.raw, "Тип занятия"), human_field(old.raw, "Подгруппа"),
+            human_field(old.raw, "Примечание"),
+        )
+        existing_by_content[old.start, old.end, content].append(key)
+    for key, event in missing.items():
+        content = lesson_content_key(event["subject"], event["teacher"] or "", event["room"] or "",
+                                     event["lesson_type"] or "", event.get("subgroup") or "",
+                                     event.get("public_details") or "")
+        slot = (moment(event["date"], event["start"]), moment(event["date"], event["end"]))
+        desired_by_content[slot + (content,)].append(key)
+    for slot, expected in desired_by_content.items():
+        previous = existing_by_content[slot]
+        if len(expected) == len(previous) == 1:
+            del missing[expected[0]]
+            del stale[previous[0]]
+            plan.unchanged += 1
 
 
 def has_external_attendance(raw: dict, calendar_id: str) -> bool:
@@ -273,10 +342,18 @@ def build_plan(
         else:
             stale[key] = old
 
+    migration = profile == SKT225 and public_ranges is not None
+    if migration:
+        keep_matching_legacy_events(plan, missing, stale)
     match_changes(plan, missing, stale)
     replace_exact_slots(plan, missing, stale, future, safe_weeks)
     plan.operations.extend(Operation("create", desired) for desired in missing.values())
     plan.operations.extend(Operation("delete", previous=old) for old in stale.values())
+    if migration:
+        # A previous PDF week usually ends Saturday; API snapshots always end Sunday.
+        plan.migration_review = any(
+            week_bounds(old.markers["week_id"])[1].weekday() != 6 for old in stale.values()
+        )
     plan.operations.sort(key=lambda op: (
         {"update": 0, "create": 1, "delete": 2}[op.kind],
         op.desired["source_id"] if op.desired else op.previous.markers["source_id"],
