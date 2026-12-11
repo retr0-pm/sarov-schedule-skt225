@@ -345,6 +345,7 @@ def build_plan(
     migration = profile == SKT225 and public_ranges is not None
     if migration:
         keep_matching_legacy_events(plan, missing, stale)
+        match_changes(plan, missing, stale, exact_only=True)
     match_changes(plan, missing, stale)
     if migration:
         for key, old in sorted(stale.items()):
@@ -366,7 +367,7 @@ def build_plan(
     return plan
 
 
-def match_changes(plan: Plan, missing: dict[str, dict], stale: dict[str, Existing]) -> None:
+def match_changes(plan: Plan, missing: dict[str, dict], stale: dict[str, Existing], *, exact_only: bool = False) -> None:
     by_series: dict[str, list[tuple[str, Existing]]] = defaultdict(list)
     by_slot: dict[tuple, list[tuple[str, Existing]]] = defaultdict(list)
     for key, old in stale.items():
@@ -377,9 +378,11 @@ def match_changes(plan: Plan, missing: dict[str, dict], stale: dict[str, Existin
     for key, desired in missing.items():
         start, end = (moment(desired["date"], desired["start"]), moment(desired["date"], desired["end"]))
         title = normalize_subject(desired["subject"])
-        nearby = [(ident, old) for ident, old in by_series[desired["series_id"]]
-                  if abs(start - old.start) <= HORIZON and normalize_subject(old.raw["summary"]) == title]
         same_slot = by_slot[subject_at_slot(desired["subject"]), start, end]
+        nearby = [] if exact_only else [
+            (ident, old) for ident, old in by_series[desired["series_id"]]
+            if abs(start - old.start) <= HORIZON and normalize_subject(old.raw["summary"]) == title
+        ]
         candidates[key] = dict(nearby + same_slot)
 
     degrees = Counter(ident for pairs in candidates.values() for ident in pairs)
