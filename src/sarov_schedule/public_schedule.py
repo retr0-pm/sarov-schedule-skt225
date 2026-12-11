@@ -12,8 +12,8 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from .fetcher import PUBLIC_API_URL, PUBLIC_SCHEDULE_URL, FetchError, ScheduleDownloader, _commit_directory
-from .profiles import Profile
-from .rules import normalize_subject
+from .profiles import SKT225, Profile
+from .rules import PRACTICE_TITLE, is_practice, is_special_course, normalize_subject
 
 PUBLIC_FORMAT = "public-api"
 WEEK_COUNT = 4
@@ -61,6 +61,53 @@ def slot_time(value: str) -> str:
     return parsed.isoformat(timespec="minutes")
 
 
+def practice_in_note(note: str) -> tuple[str, str | None] | None:
+    normalized = normalize_subject(note)
+    known = PRACTICE_TITLE.match(normalized)
+    if not known:
+        return None
+    title = known[0]
+    tail = normalized[known.end():].lstrip(" :–-")
+    if tail not in {"", "внииэф"} or (title == "практика" and not tail):
+        return None
+    if title in {"нир", "научно исследовательская работа", "научно-исследовательская работа"}:
+        subject = "Научно-исследовательская работа"
+    else:
+        subject = title.capitalize()
+    return subject, "ВНИИЭФ" if tail else None
+
+
+def separate_course_and_practice(event: dict, details: str, *, split: bool) -> list[dict]:
+    """Use explicit alternatives, preserving the visible text of unclassified combinations."""
+    segments = [part.strip() for part in details.split(";") if part.strip()]
+    companion = None
+    if is_special_course(event["subject"]):
+        practice_notes = [(index, practice_in_note(part)) for index, part in enumerate(segments)]
+        recognized = [(index, value) for index, value in practice_notes if value is not None]
+        candidates = [part for part in segments if re.search(
+            r"\b(?:нир|научно[- ]исследовательская (?:работа|практика)|практик[аиуе]|спецкурс)\b",
+            part, flags=re.I,
+        ) or (normalize_subject(part) == "внииэф" and normalize_subject(event["room"] or "") != "внииэф")]
+        if split and len(recognized) == len(candidates) == 1:
+            index, (subject, room) = recognized[0]
+            companion = {**event, "subject": subject, "teacher": None, "room": room,
+                         "lesson_type": None, "public_details": room}
+            del segments[index]
+        elif candidates:
+            return [{**event, "unresolved_alternative": True}]
+    elif is_practice(event["subject"], event["lesson_type"]) and any(
+        re.search(r"\bспецкурс\b", part, flags=re.I) for part in segments
+    ):
+        return [{**event, "unresolved_alternative": True}]
+
+    if companion is None:
+        return [event]
+    original_notes = event["public_details"] or ""
+    if original_notes == "Онлайн" or original_notes.startswith("Онлайн; "):
+        segments.insert(0, "Онлайн")
+    return [{**event, "public_details": "; ".join(segments) or None}, companion]
+
+
 def daily_lessons(day: dict, profile: Profile) -> list[dict]:
     prefix = profile.group.split("-", 1)[0]
     events: list[dict] = []
@@ -84,6 +131,9 @@ def daily_lessons(day: dict, profile: Profile) -> list[dict]:
             subgroups = lesson["subgroups"]
             if not isinstance(subgroups, list):
                 raise ValueError("invalid subgroups")
+            explicit_practice = profile == SKT225 and any(
+                is_practice(text_field(entry, "title")) for entry in subgroups
+            )
             for entry in subgroups or [lesson]:
                 subject, teacher, room = (text_field(entry, key) for key in ("title", "teacher", "room"))
                 if not subject or type(entry["online"]) is not bool:
@@ -100,8 +150,12 @@ def daily_lessons(day: dict, profile: Profile) -> list[dict]:
                              start=start, end=end, timezone="Europe/Moscow", subject=subject,
                              teacher=teacher or None, room=room or None,
                              lesson_type=lesson_type, subgroup=subgroup or None, public_details=notes or None)
-                if event not in events:
-                    events.append(event)
+                rows = [event]
+                if profile == SKT225 and not explicit_practice:
+                    rows = separate_course_and_practice(event, details, split=not subgroups and not overrides)
+                for row in rows:
+                    if row not in events:
+                        events.append(row)
     except (KeyError, TypeError, ValueError, AttributeError) as exc:
         raise FetchError(f"Не удалось проверить записи {profile.group} за {day['date']}") from exc
     return events

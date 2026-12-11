@@ -180,7 +180,8 @@ def reconcile(calendar: Calendar, schedule: dict, mode: str, report: dict,
     plan = build_plan(schedule, first, cutoff, profile=profile, calendar_id=calendar_id)
     report.update(expected=plan.expected, managed=plan.managed, unchanged=plan.unchanged,
                   conflicts=len(plan.conflicts), errors=sorted(set(plan.conflicts)),
-                  retained_legacy=[entry.public() for entry in plan.retained_legacy])
+                  retained_legacy=[entry.public() for entry in plan.retained_legacy],
+                  retained_uncertain=[entry.public() for entry in plan.retained_uncertain])
     if plan.conflicts:
         report["status"] = "conflict"
         return
@@ -189,7 +190,7 @@ def reconcile(calendar: Calendar, schedule: dict, mode: str, report: dict,
         report["status"] = "dry_run"
         return
     if approved_plan is not None and any(
-        report[key] != approved_plan.get(key) for key in ("planned", "retained_legacy")
+        report[key] != approved_plan.get(key, []) for key in ("planned", "retained_legacy", "retained_uncertain")
     ):
         raise SyncError("calendar_plan_changed_after_preview")
 
@@ -224,7 +225,7 @@ def run(directory: Path, schema: Path, mode: str, profile: Profile = SKT225,
                   sha=os.environ.get("GITHUB_SHA"), manifest_fingerprint=None, validation="failed",
                   expected=0, managed=0, created=0, updated=0, deleted=0, unchanged=0, conflicts=0,
                   verified=False,
-                  errors=[], changes=[], planned=[], retained_legacy=[], mode=mode,
+                  errors=[], changes=[], planned=[], retained_legacy=[], retained_uncertain=[], mode=mode,
                   status="error")
     try:
         if mode == "upstream-failed":
@@ -276,6 +277,7 @@ def main() -> None:
         f"Managed: {report['managed']}. Created: {report['created']}, updated: {report['updated']}, "
         f"deleted: {report['deleted']}, unchanged: {report['unchanged']}, conflicts: {report['conflicts']}.\n"
         f"Planned: {len(report['planned'])}. Retained legacy: {len(report['retained_legacy'])}. "
+        f"Retained due to uncertain alternatives: {len(report['retained_uncertain'])}. "
         f"Errors: {', '.join(report['errors']) or 'none'}.\n"
     )
     print(summary)

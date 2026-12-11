@@ -18,6 +18,10 @@ _LESSON_TYPE_SUFFIX_RE = re.compile(
     r"\s*\((?:лекция|семинар|практика|практическое занятие|лабораторная|зач[её]т|экзамен)\)\s*$",
     re.IGNORECASE,
 )
+PRACTICE_TITLE = re.compile(
+    r"^(?:научно[- ]исследовательская (?:работа|практика)|нир|"
+    r"(?:(?:учебная|производственная|преддипломная|исследовательская) )?практика)\b"
+)
 
 
 def normalize_subject(value: str) -> str:
@@ -30,6 +34,14 @@ def normalize_subject(value: str) -> str:
     text = re.sub(r"\s+", " ", text).strip(" \"'.,;:")
     text = _LESSON_TYPE_SUFFIX_RE.sub("", text)
     return text.strip(" \"'.,;:")
+
+
+def is_special_course(subject: str) -> bool:
+    return bool(re.match(r"^спецкурс\b", normalize_subject(subject)))
+
+
+def is_practice(subject: str, lesson_type: str | None = None) -> bool:
+    return bool(PRACTICE_TITLE.match(normalize_subject(subject))) or lesson_type == "практика"
 
 
 def _seminar_title(normalized: str) -> str | None:
@@ -59,7 +71,7 @@ def apply_skt225_rules(subject: str, lesson_type: str | None = None) -> RuleDeci
             return RuleDecision(True, "allowed_special_seminar", normalized)
         return RuleDecision(False, "excluded_special_seminar", normalized)
 
-    subject_name = re.sub(r"^спецкурс\s*[:–-]?\s+", "", normalized).replace("исполь зования", "использования")
+    subject_name = re.sub(r"^спецкурс(?:\s*[:–-]\s*|\s+)", "", normalized).replace("исполь зования", "использования")
     if subject_name in _EXCLUDED_SUBJECTS:
         return RuleDecision(False, "excluded_subject", normalized)
     return RuleDecision(True, "included", normalized)
