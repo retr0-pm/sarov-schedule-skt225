@@ -152,6 +152,7 @@ def fetch_public_schedule(output: Path, profile: Profile, *, downloader: Schedul
     staging = Path(tempfile.mkdtemp(prefix=f".{output.name}.staging-", dir=output.parent))
     try:
         files: list[dict] = []
+        lesson_count = 0
         manifest = dict(schema_version=1, source=PUBLIC_SCHEDULE_URL, source_format=PUBLIC_FORMAT,
                         api_url=PUBLIC_API_URL, course=profile.course, json_count=WEEK_COUNT, files=files)
         for index in range(WEEK_COUNT):
@@ -167,8 +168,10 @@ def fetch_public_schedule(output: Path, profile: Profile, *, downloader: Schedul
             item = dict(file=filename, week_start=monday.isoformat(), week_number=index + 1,
                         size_bytes=len(data), sha256=hashlib.sha256(data).hexdigest(),
                         content_type="application/json", download_status="success", validation_status="verified")
-            read_week(path, item, manifest, profile)
+            lesson_count += len(read_week(path, item, manifest, profile))
             files.append(item)
+        if not lesson_count:
+            raise FetchError(f"API вернул пустое расписание {profile.group} за весь проверяемый период")
         # A publish between requests must invalidate the entire snapshot.
         final_day = downloader.fetch_public_date(profile.course, first.isoformat())
         if final_day != json.loads((staging / files[0]["file"]).read_bytes())[0]:

@@ -34,6 +34,7 @@ def validate_artifact(
         raise FetchError("pdf_count не совпадает с количеством записей")
 
     expected_names = {"manifest.json"}
+    lesson_count = 0
     for item in files:
         filename = item.get("file")
         if not isinstance(filename, str) or Path(filename).name != filename:
@@ -51,7 +52,10 @@ def validate_artifact(
         if hashlib.sha256(data).hexdigest() != item.get("sha256"):
             raise FetchError(f"Неверная SHA-256 {filename}")
         if is_public:
-            read_week(path, item, manifest, profile)
+            lesson_count += len(read_week(path, item, manifest, profile))
+
+    if is_public and not lesson_count:
+        raise FetchError(f"API вернул пустое расписание {profile.group} за весь проверяемый период")
 
     schedule_path = output_dir / "schedule.json"
     ambiguities_path = output_dir / "ambiguities.json"
