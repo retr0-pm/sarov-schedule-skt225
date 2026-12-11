@@ -17,15 +17,18 @@ from .calendar_sync import (
     CALENDAR_ID, Operation, SyncError, build_plan, markers, matches, moment, parse_existing,
     payload, week_bounds, window,
 )
-from .fetcher import SCHEDULE_URL, FetchError
+from .fetcher import PUBLIC_SCHEDULE_URL, SCHEDULE_URL, FetchError
 from .profiles import PROFILES, SKT225, Profile
+from .public_schedule import PUBLIC_FORMAT, week_dates
+from .recognizer import RecognitionError, build_schedule
 from .validate import validate_artifact
 
 
 def load_schedule(directory: Path, schema_path: Path, profile: Profile = SKT225) -> dict:
     try:
         manifest = validate_artifact(directory, require_schedule=True, profile=profile)
-        if manifest.get("source") != SCHEDULE_URL or manifest.get("course") != profile.course:
+        source_url = PUBLIC_SCHEDULE_URL if manifest.get("source_format") == PUBLIC_FORMAT else SCHEDULE_URL
+        if manifest.get("source") != source_url or manifest.get("course") != profile.course:
             raise SyncError("unexpected_schedule_source")
         schedule = json.loads((directory / "schedule.json").read_text(encoding="utf-8"))
         schema = json.loads(schema_path.read_text(encoding="utf-8"))
@@ -37,8 +40,12 @@ def load_schedule(directory: Path, schema_path: Path, profile: Profile = SKT225)
             event_schema["source_id"]["pattern"] = fr"^{re.escape(profile.rules_version)}-[0-9a-f]{{24}}$"
         Draft202012Validator(schema, format_checker=FormatChecker()).validate(schedule)
         check_coverage(schedule, manifest)
+        if manifest.get("source_format") == PUBLIC_FORMAT:
+            rebuilt = build_schedule(directory, manifest, profile=profile)
+            if any(schedule[field] != rebuilt[field] for field in ("events", "exclusions", "ambiguities")):
+                raise SyncError("schedule_does_not_match_public_snapshot")
         return schedule
-    except (FetchError, OSError, KeyError, TypeError, ValueError, AttributeError, ValidationError):
+    except (FetchError, RecognitionError, OSError, KeyError, TypeError, ValueError, AttributeError, ValidationError):
         raise SyncError("invalid_schedule_artifact") from None
 
 
@@ -47,15 +54,19 @@ def check_coverage(schedule: dict, manifest: dict) -> None:
     by_week = {w["week_id"]: w for w in weeks}
     files = {f["file"]: f for f in manifest["files"]}
     stats = schedule["recognition"]
+    is_public = manifest.get("source_format") == PUBLIC_FORMAT
+    source_name = "source_file" if is_public else "source_pdf"
+    source_hash = "source_sha256" if is_public else "source_pdf_sha256"
+    count_field = "json_count" if is_public else "pdf_count"
     if (stats.get("status") != "verified" or stats.get("safe_for_deletions") is not True
             or schedule["ambiguities"] or stats.get("ambiguous_week_count") != 0):
         raise SyncError("ambiguous_schedule")
     if (not weeks or len(weeks) != len(by_week) or len(weeks) != len(files)
-            or len(files) != manifest["pdf_count"]
-            or {w["source_pdf"] for w in weeks} != files.keys()
+            or len(files) != manifest[count_field]
+            or {w[source_name] for w in weeks} != files.keys()
             or stats.get("processed_week_count") != len(weeks)
             or stats.get("verified_week_count") != len(weeks)
-            or schedule["semester"] != manifest["semester"] or schedule["source"] != SCHEDULE_URL):
+            or schedule["semester"] != manifest["semester"] or schedule["source"] != manifest["source"]):
         raise SyncError("incomplete_week_coverage")
     numbers = sorted(f["week_number"] for f in files.values())
     if numbers != list(range(1, len(files) + 1)):
@@ -70,19 +81,24 @@ def check_coverage(schedule: dict, manifest: dict) -> None:
         raise SyncError("unknown_exclusion_week")
     for week in weeks:
         key = week["week_id"]
-        pdf = files[week["source_pdf"]]
+        source = files[week[source_name]]
         if (week["status"] != "verified" or week["safe_for_deletions"] is not True
                 or week["ambiguity_count"] != 0 or week["included_count"] != included[key]
-                or week["excluded_count"] != excluded[key] or pdf["sha256"] != week["source_pdf_sha256"]
-                or pdf["week_number"] != week["week_number"]
-                or pdf.get("download_status") != "success" or pdf.get("validation_status") != "verified"):
+                or week["excluded_count"] != excluded[key] or source["sha256"] != week[source_hash]
+                or source["week_number"] != week["week_number"]
+                or source.get("download_status") != "success" or source.get("validation_status") != "verified"):
             raise SyncError("invalid_week_metadata")
+        if is_public:
+            days = week_dates(datetime.fromisoformat(source["week_start"]).date())
+            if week_bounds(key) != (days[0], days[-1]):
+                raise SyncError("invalid_week_metadata")
     for event in schedule["events"]:
         week = by_week[event["week_id"]]
         first, last = week_bounds(event["week_id"])
-        if (event["recognition_status"] != "verified" or event["source_pdf"] != week["source_pdf"]
+        if (event["recognition_status"] != "verified" or event[source_name] != week[source_name]
                 or not first <= moment(event["date"], event["start"]).date() <= last
-                or any(len(value.splitlines()) > 1 for value in (event["teacher"] or "", event["lesson_type"] or ""))):
+                or any(len((event.get(key) or "").splitlines()) > 1
+                       for key in ("teacher", "lesson_type", "subgroup", "public_details"))):
             raise SyncError("event_outside_verified_week")
 
 

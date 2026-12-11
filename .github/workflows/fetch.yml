@@ -62,13 +62,13 @@ jobs:
       - name: Run offline tests
         run: python -m unittest discover -s tests -v
 
-      - name: Fetch complete second-course schedule
+      - name: Fetch four verified weeks from the public schedule
         run: sarov-schedule-fetch --output output
 
-      - name: Validate downloaded PDFs
+      - name: Validate source snapshots
         run: sarov-schedule-validate output
 
-      - name: Recognize SKT-225 schedule and apply skt225-v3 rules
+      - name: Build SKT-225 schedule and apply group filters
         run: sarov-schedule-recognize output
 
       - name: Validate structured schedule

@@ -9,6 +9,7 @@ from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from .profiles import SKT225, Profile
+from .public_schedule import PUBLIC_FORMAT
 from .rules import normalize_subject
 
 CALENDAR_ID = "f311eb844a8fcb81b18529a77e2ce85057a80d90d467bbe3b60b4202eb586da8@group.calendar.google.com"
@@ -52,9 +53,10 @@ def interval(raw: dict) -> tuple[datetime, datetime]:
 
 def window(schedule: dict) -> tuple[datetime, datetime]:
     bounds = [week_bounds(week["week_id"]) for week in schedule["weeks"]]
+    tail = timedelta(days=1) if schedule.get("source_format") == PUBLIC_FORMAT else timedelta(days=1) + HORIZON
     return (datetime.combine(min(pair[0] for pair in bounds), time.min, MOSCOW),
             datetime.combine(max(pair[1] for pair in bounds), time.min, MOSCOW)
-            + timedelta(days=1) + HORIZON)
+            + tail)
 
 
 def markers(raw: dict, profile: Profile = SKT225) -> dict[str, str] | None:
@@ -90,7 +92,12 @@ def payload(event: dict, profile: Profile = SKT225) -> dict:
     lines = [f"Группа: {profile.group}", f"Преподаватель: {event['teacher'] or 'не указан'}",
              f"Тип занятия: {event['lesson_type'] or 'не указан'}",
              f"managed_by={profile.managed_by}", f"rules_version={profile.rules_version}"]
-    lines.extend(f"{key}={event[key]}" for key in ("source_id", "series_id", "week_id", "source_pdf_sha256"))
+    for key, label in (("subgroup", "Подгруппа"), ("public_details", "Примечание")):
+        if event.get(key):
+            lines.append(f"{label}: {event[key]}")
+    lines.extend(f"{key}={event[key]}" for key in ("source_id", "series_id", "week_id"))
+    # Keep the existing calendar marker name while recording either source file's hash.
+    lines.append(f"source_pdf_sha256={event.get('source_sha256') or event['source_pdf_sha256']}")
     return {
         "summary": event["subject"], "location": event["room"] or "",
         "description": "\n".join(lines),
@@ -156,6 +163,8 @@ def matches(old: Existing, desired: dict) -> bool:
         and all(old.markers[key] == desired[key] for key in ("source_id", "series_id", "week_id"))
         and human_field(old.raw, "Преподаватель") == (desired["teacher"] or "")
         and human_field(old.raw, "Тип занятия") == (desired["lesson_type"] or "")
+        and human_field(old.raw, "Подгруппа") == (desired.get("subgroup") or "")
+        and human_field(old.raw, "Примечание") == (desired.get("public_details") or "")
     )
 
 
@@ -199,6 +208,8 @@ def parse_existing(raw: dict, profile: Profile = SKT225, calendar_id: str = CALE
     # writes can carry an equivalent timezone alias or serialize in UTC.
     human_field(raw, "Преподаватель")
     human_field(raw, "Тип занятия")
+    human_field(raw, "Подгруппа")
+    human_field(raw, "Примечание")
     return Existing(raw, meta, start, end)
 
 
@@ -212,6 +223,7 @@ def build_plan(
     all_desired = {e["source_id"]: e for e in schedule["events"]}
     safe_weeks = {w["week_id"] for w in schedule["weeks"]
                   if w["status"] == "verified" and w["safe_for_deletions"] is True}
+    public_ranges = [week_bounds(week) for week in safe_weeks] if schedule.get("source_format") == PUBLIC_FORMAT else None
     plan = Plan(expected=len(future))
     existing: dict[str, Existing] = {}
     seen_ids: set[str] = set()
@@ -226,6 +238,10 @@ def build_plan(
             continue
         if old is None:
             continue
+        if public_ranges is not None:
+            day = old.start.astimezone(MOSCOW).date()
+            if not any(start <= day <= end for start, end in public_ranges):
+                continue
         if old.start >= now:
             plan.managed += 1
         key = old.markers["source_id"]
@@ -252,7 +268,7 @@ def build_plan(
     for key, old in existing.items():
         if old.start < now or key in future:
             continue
-        if key in all_desired or old.markers["week_id"] not in safe_weeks:
+        if key in all_desired or (public_ranges is None and old.markers["week_id"] not in safe_weeks):
             plan.conflicts.append("managed_event_outside_verified_scope")
         else:
             stale[key] = old
@@ -273,7 +289,7 @@ def match_changes(plan: Plan, missing: dict[str, dict], stale: dict[str, Existin
     by_slot: dict[tuple, list[tuple[str, Existing]]] = defaultdict(list)
     for key, old in stale.items():
         by_series[old.markers["series_id"]].append((key, old))
-        by_slot[old.markers["week_id"], subject_at_slot(old.raw["summary"]), old.start, old.end].append((key, old))
+        by_slot[subject_at_slot(old.raw["summary"]), old.start, old.end].append((key, old))
 
     candidates = {}
     for key, desired in missing.items():
@@ -281,7 +297,7 @@ def match_changes(plan: Plan, missing: dict[str, dict], stale: dict[str, Existin
         title = normalize_subject(desired["subject"])
         nearby = [(ident, old) for ident, old in by_series[desired["series_id"]]
                   if abs(start - old.start) <= HORIZON and normalize_subject(old.raw["summary"]) == title]
-        same_slot = by_slot[desired["week_id"], subject_at_slot(desired["subject"]), start, end]
+        same_slot = by_slot[subject_at_slot(desired["subject"]), start, end]
         candidates[key] = dict(nearby + same_slot)
 
     degrees = Counter(ident for pairs in candidates.values() for ident in pairs)
@@ -298,17 +314,17 @@ def replace_exact_slots(
     future: dict[str, dict], safe_weeks: set[str],
 ) -> None:
     """Use the verified schedule for a one-to-one replacement at the same time."""
-    slots = {key: (event["week_id"], moment(event["date"], event["start"]),
-                   moment(event["date"], event["end"])) for key, event in future.items()}
+    slots = {key: (moment(event["date"], event["start"]), moment(event["date"], event["end"]))
+             for key, event in future.items()}
     desired_counts = Counter(slots.values())
     stale_slots: dict[tuple[str, datetime, datetime], list[str]] = defaultdict(list)
     for ident, old in stale.items():
-        stale_slots[old.markers["week_id"], old.start, old.end].append(ident)
+        stale_slots[old.start, old.end].append(ident)
 
     for key in list(missing):
         slot = slots[key]
         candidates = stale_slots.get(slot, [])
-        if desired_counts[slot] != 1 or len(candidates) != 1 or slot[0] not in safe_weeks:
+        if desired_counts[slot] != 1 or len(candidates) != 1 or future[key]["week_id"] not in safe_weeks:
             continue
         old = stale.pop(candidates[0])
         plan.operations.append(Operation("update", missing.pop(key), old))
