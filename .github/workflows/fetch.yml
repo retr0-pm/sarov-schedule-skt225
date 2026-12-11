@@ -98,7 +98,7 @@ jobs:
             elif [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
               mode="$CONFIGURED"
             elif [[ "$GITHUB_EVENT_NAME" == push ]] && jq -e '
-              .before == "37bd4ded6be895cbb92a5aadba5da762ad729fef" and
+              .before == "40ae9d710e6ae15a8161c96c765a6e1dd8f95146" and
               (.head_commit.message | split("\n")[0]) == "Resume the verified SKT-225 calendar migration"
             ' "$GITHUB_EVENT_PATH" >/dev/null; then
               mode="$CONFIGURED"

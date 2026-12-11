@@ -123,6 +123,30 @@ class PublicScheduleTests(unittest.TestCase):
             plan = build_plan({**schedule, "events": [desired, overlapping]}, calendar, clock())
             self.assertEqual(plan.conflicts, ["retained_legacy_event_overlaps_schedule"])
 
+    def test_exact_slot_matches_take_priority_over_other_lessons_in_the_same_series(self):
+        first = lesson("Научно-исследовательская работа", group="СКТ", details="ВНИИЭФ")
+        second = {**first, "slot": {"number": "3", "start": "12:30:00", "end": "14:05:00"}}
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "schedule"
+            fetch_public_schedule(path, SKT225, downloader=ScheduleSource([first, second]), today=TODAY)
+            schedule = write_schedule(path, profile=SKT225)
+            calendar = []
+            for idx, desired in enumerate(schedule["events"], 1):
+                previous = {**desired, "source_id": f"skt225-v3-{idx:024x}",
+                            "week_id": "2026-12-14/2026-12-19", "public_details": None}
+                calendar.append({**payload(previous), "id": f"legacy{idx}", "etag": '"test"', "status": "confirmed"})
+            cutoff = datetime(2026, 12, 11, tzinfo=timezone.utc)
+            plan = build_plan(schedule, calendar, cutoff)
+            self.assertEqual((plan.conflicts, plan.retained_legacy), ([], []))
+            self.assertEqual([op.kind for op in plan.operations], ["update", "update"])
+            for op in plan.operations:
+                self.assertEqual(op.desired["start"], op.previous.start.strftime("%H:%M"))
+            fake = FakeCalendar(calendar)
+            first_result, repeat = report(), report()
+            reconcile(fake, schedule, "apply", first_result, clock=lambda: cutoff)
+            reconcile(fake, schedule, "apply", repeat, clock=lambda: cutoff)
+            self.assertEqual((first_result["updated"], repeat["unchanged"], repeat["planned"]), (2, 2, []))
+
     def test_skt225_uses_group_and_common_rows_with_existing_exclusions(self):
         common = lesson("Общая пара", group="СКТ")
         common["groups"] = ["ВМ", "СКТ"]
