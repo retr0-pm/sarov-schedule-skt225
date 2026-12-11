@@ -76,7 +76,7 @@ class PublicScheduleTests(unittest.TestCase):
                 fetch_public_schedule(path, SKT225, downloader=ScheduleSource(), today=TODAY)
             self.assertEqual((path / "manifest.json").read_bytes(), before)
 
-    def test_old_calendar_ids_can_be_updated_or_canceled_inside_verified_dates(self):
+    def test_old_calendar_ids_are_preserved_while_unrelated_changes_are_applied(self):
         entries = [lesson("Основы теории графов", group="СКТ", teacher="Селезнева Светлана Николаевна"),
                    lesson("СПЕЦКУРС Нелинейные дифференциальные уравнения", group="СКТ")]
         with tempfile.TemporaryDirectory() as temporary:
@@ -95,16 +95,33 @@ class PublicScheduleTests(unittest.TestCase):
             plan = build_plan(schedule, calendar, datetime(2026, 12, 11, tzinfo=timezone.utc))
             self.assertEqual(plan.conflicts, [])
             self.assertEqual(plan.unchanged, 1)
-            self.assertTrue(plan.migration_review)
-            self.assertEqual([operation.kind for operation in plan.operations], ["delete"])
-            self.assertEqual(plan.operations[0].previous.markers["source_id"], cancelled["source_id"])
+            self.assertEqual(plan.operations, [])
+            self.assertEqual(plan.retained_legacy[0].previous.markers["source_id"], cancelled["source_id"])
+            extra = {**desired, "source_id": "skt225-v3-" + "d" * 24, "date": "2026-12-16",
+                     "subject": "Теория вероятностей", "series_id": "series-" + "e" * 24}
+            with_extra = {**schedule, "events": [desired, extra]}
             fake = FakeCalendar(calendar)
-            for mode in ("dry-run", "apply"):
-                result = report()
-                reconcile(fake, schedule, mode, result, clock=lambda: datetime(2026, 12, 11, tzinfo=timezone.utc))
-                self.assertEqual(result["planned"][0]["kind"], "delete")
-                self.assertEqual(result["status"], "dry_run" if mode == "dry-run" else "review_required")
-                self.assertEqual(fake.writes, [])
+            clock = lambda: datetime(2026, 12, 11, tzinfo=timezone.utc)
+            preview = report()
+            reconcile(fake, with_extra, "dry-run", preview, clock=clock)
+            self.assertEqual(preview["planned"][0]["kind"], "create")
+            self.assertEqual(preview["retained_legacy"][0]["kind"], "retain")
+            self.assertEqual(fake.writes, [])
+            with self.assertRaisesRegex(SyncError, "calendar_plan_changed_after_preview"):
+                reconcile(fake, with_extra, "apply", report(), clock=clock,
+                          approved_plan={**preview, "planned": []})
+            self.assertEqual(fake.writes, [])
+            result = report()
+            reconcile(fake, with_extra, "apply", result, clock=clock, approved_plan=preview)
+            self.assertEqual((result["status"], result["created"], result["deleted"]), ("success", 1, 0))
+            repeat = report()
+            reconcile(fake, with_extra, "apply", repeat, clock=clock)
+            self.assertEqual((repeat["unchanged"], repeat["planned"]), (2, []))
+            self.assertEqual(fake.writes, [("create", event_id(extra["source_id"]))])
+
+            overlapping = {**extra, "date": "2026-12-15", "start": "11:00"}
+            plan = build_plan({**schedule, "events": [desired, overlapping]}, calendar, clock())
+            self.assertEqual(plan.conflicts, ["retained_legacy_event_overlaps_schedule"])
 
     def test_skt225_uses_group_and_common_rows_with_existing_exclusions(self):
         common = lesson("Общая пара", group="СКТ")

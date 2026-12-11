@@ -91,11 +91,18 @@ jobs:
           CONFIGURED: ${{ vars.SKT225_SYNC_MODE || 'off' }}
         run: |
           mode=off
+          migration=false
           if [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" != pull_request ]]; then
             if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
               mode="$REQUESTED"
             elif [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
               mode="$CONFIGURED"
+            elif [[ "$GITHUB_EVENT_NAME" == push ]] && jq -e '
+              .before == "37bd4ded6be895cbb92a5aadba5da762ad729fef" and
+              (.head_commit.message | split("\n")[0]) == "Resume the verified SKT-225 calendar migration"
+            ' "$GITHUB_EVENT_PATH" >/dev/null; then
+              mode="$CONFIGURED"
+              migration=true
             fi
           fi
           if [[ "$mode" == apply && "$CONFIGURED" != apply ]]; then
@@ -104,13 +111,34 @@ jobs:
           fi
           case "$mode" in off|dry-run|apply) ;; *) exit 1 ;; esac
           echo "value=$mode" >> "$GITHUB_OUTPUT"
+          echo "migration=$migration" >> "$GITHUB_OUTPUT"
 
       - name: Reconcile the calendar
         if: success() && steps.calendar_mode.outputs.value != 'off'
         env:
           MODE: ${{ steps.calendar_mode.outputs.value }}
+          MIGRATION: ${{ steps.calendar_mode.outputs.migration }}
           SKT225_GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.SKT225_GOOGLE_SERVICE_ACCOUNT_JSON }}
-        run: sarov-schedule-calendar output --mode "$MODE" --report sync-report.json
+        run: |
+          args=()
+          if [[ "$MIGRATION" == true && "$MODE" == apply ]]; then
+            sarov-schedule-calendar output --mode dry-run --report sync-report.json
+            if ! jq -e '
+              .validation == "verified" and .status == "dry_run" and .conflicts == 0 and
+              all(.planned[];
+                (.kind == "create" and .date == "2026-12-14" and .start == "15:00" and .subject == "Научно-исследовательская работа") or
+                (.kind == "update" and .date == "2026-12-21" and .subject == "Научно-исследовательская работа" and
+                  (.start == "09:00" or .start == "10:45" or .start == "12:30" or .start == "15:00")) or
+                (.kind == "update" and .date == "2026-12-11" and .start == "18:30" and
+                  .subject == "Спецсеминар «Параллельные вычисления и анализ алгоритмов»"))
+            ' sync-report.json >/dev/null; then
+              echo "::error::The calendar plan differs from the verified migration preview."
+              exit 1
+            fi
+            cp sync-report.json migration-preview.json
+            args+=(--approved-plan migration-preview.json)
+          fi
+          sarov-schedule-calendar output --mode "$MODE" --report sync-report.json "${args[@]}"
 
       - name: Validate and report with calendar disabled
         if: success() && steps.calendar_mode.outputs.value == 'off'

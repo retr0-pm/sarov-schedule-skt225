@@ -153,7 +153,7 @@ class Plan:
     unchanged: int = 0
     operations: list[Operation] = field(default_factory=list)
     conflicts: list[str] = field(default_factory=list)
-    migration_review: bool = False
+    retained_legacy: list[Operation] = field(default_factory=list)
 
 
 def matches(old: Existing, desired: dict) -> bool:
@@ -346,14 +346,19 @@ def build_plan(
     if migration:
         keep_matching_legacy_events(plan, missing, stale)
     match_changes(plan, missing, stale)
+    if migration:
+        for key, old in sorted(stale.items()):
+            if week_bounds(old.markers["week_id"])[1].weekday() != 6:
+                plan.retained_legacy.append(Operation("retain", previous=stale.pop(key)))
     replace_exact_slots(plan, missing, stale, future, safe_weeks)
     plan.operations.extend(Operation("create", desired) for desired in missing.values())
     plan.operations.extend(Operation("delete", previous=old) for old in stale.values())
-    if migration:
-        # A previous PDF week usually ends Saturday; API snapshots always end Sunday.
-        plan.migration_review = any(
-            week_bounds(old.markers["week_id"])[1].weekday() != 6 for old in stale.values()
-        )
+    for retained in plan.retained_legacy:
+        old = retained.previous
+        if any(old.start < moment(e["date"], e["end"]) and moment(e["date"], e["start"]) < old.end
+               for e in future.values()):
+            plan.conflicts.append("retained_legacy_event_overlaps_schedule")
+            break
     plan.operations.sort(key=lambda op: (
         {"update": 0, "create": 1, "delete": 2}[op.kind],
         op.desired["source_id"] if op.desired else op.previous.markers["source_id"],
