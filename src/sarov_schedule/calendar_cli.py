@@ -172,25 +172,26 @@ def mutate(calendar: Calendar, op: Operation, clock, profile: Profile, calendar_
 
 def reconcile(calendar: Calendar, schedule: dict, mode: str, report: dict,
               *, clock=lambda: datetime.now(timezone.utc),
-              profile: Profile = SKT225, calendar_id: str = CALENDAR_ID) -> None:
+              profile: Profile = SKT225, calendar_id: str = CALENDAR_ID,
+              approved_plan: dict | None = None) -> None:
     cutoff = clock()
     bounds = window(schedule)
     first = calendar.list(*bounds)
     plan = build_plan(schedule, first, cutoff, profile=profile, calendar_id=calendar_id)
     report.update(expected=plan.expected, managed=plan.managed, unchanged=plan.unchanged,
-                  conflicts=len(plan.conflicts), errors=sorted(set(plan.conflicts)))
+                  conflicts=len(plan.conflicts), errors=sorted(set(plan.conflicts)),
+                  retained_legacy=[entry.public() for entry in plan.retained_legacy])
     if plan.conflicts:
         report["status"] = "conflict"
         return
     report["planned"] = [op.public() for op in plan.operations]
-    if plan.migration_review:
-        report["errors"].append("pdf_migration_cancellation_requires_review")
     if mode == "dry-run":
         report["status"] = "dry_run"
         return
-    if plan.migration_review:
-        report["status"] = "review_required"
-        return
+    if approved_plan is not None and any(
+        report[key] != approved_plan.get(key) for key in ("planned", "retained_legacy")
+    ):
+        raise SyncError("calendar_plan_changed_after_preview")
 
     if plan.operations:
         # Equality ignores ordering, but catches every changed or missing managed record.
@@ -216,13 +217,14 @@ def reconcile(calendar: Calendar, schedule: dict, mode: str, report: dict,
     report.update(verified=True, status="success")
 
 
-def run(directory: Path, schema: Path, mode: str, profile: Profile = SKT225) -> dict:
+def run(directory: Path, schema: Path, mode: str, profile: Profile = SKT225,
+        *, approved_plan: dict | None = None) -> dict:
     report = dict(schema_version=1, started_at=datetime.now(timezone.utc).isoformat(),
                   run_id=os.environ.get("GITHUB_RUN_ID"), run_attempt=os.environ.get("GITHUB_RUN_ATTEMPT"),
                   sha=os.environ.get("GITHUB_SHA"), manifest_fingerprint=None, validation="failed",
                   expected=0, managed=0, created=0, updated=0, deleted=0, unchanged=0, conflicts=0,
                   verified=False,
-                  errors=[], changes=[], planned=[], mode=mode,
+                  errors=[], changes=[], planned=[], retained_legacy=[], mode=mode,
                   status="error")
     try:
         if mode == "upstream-failed":
@@ -238,7 +240,8 @@ def run(directory: Path, schema: Path, mode: str, profile: Profile = SKT225) -> 
             if profile != SKT225 and not re.fullmatch(r"[a-z0-9]+@group\.calendar\.google\.com", calendar_id):
                 raise SyncError("vm126_calendar_id_missing_or_invalid")
             calendar = Calendar.connect(write=mode == "apply", profile=profile, calendar_id=calendar_id)
-            reconcile(calendar, schedule, mode, report, profile=profile, calendar_id=calendar_id)
+            reconcile(calendar, schedule, mode, report, profile=profile, calendar_id=calendar_id,
+                      approved_plan=approved_plan)
     except SyncError as exc:
         report["errors"].append(str(exc))
     except Exception:
@@ -254,22 +257,32 @@ def main() -> None:
     parser.add_argument("--schema", type=Path, default=Path("schema/schedule.schema.json"))
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--mode", choices=("off", "dry-run", "apply", "upstream-failed"), default="dry-run")
+    parser.add_argument("--approved-plan", type=Path, help="Require the same calendar operations as this dry-run report")
     args = parser.parse_args()
     profile = PROFILES[args.profile]
-    report = run(args.directory, args.schema, args.mode, profile)
+    approved_plan = None
+    if args.approved_plan:
+        try:
+            approved_plan = json.loads(args.approved_plan.read_text(encoding="utf-8"))
+            if not isinstance(approved_plan, dict) or approved_plan.get("status") != "dry_run":
+                raise ValueError("expected a dry-run report")
+        except (OSError, ValueError):
+            parser.error("--approved-plan must reference a successful dry-run report")
+    report = run(args.directory, args.schema, args.mode, profile, approved_plan=approved_plan)
     args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     summary = (
         f"### {profile.group} · {report['status']}\n\n"
         f"Validation: {report['validation']}. Expected: {report['expected']}. "
         f"Managed: {report['managed']}. Created: {report['created']}, updated: {report['updated']}, "
         f"deleted: {report['deleted']}, unchanged: {report['unchanged']}, conflicts: {report['conflicts']}.\n"
-        f"Planned: {len(report['planned'])}. Errors: {', '.join(report['errors']) or 'none'}.\n"
+        f"Planned: {len(report['planned'])}. Retained legacy: {len(report['retained_legacy'])}. "
+        f"Errors: {', '.join(report['errors']) or 'none'}.\n"
     )
     print(summary)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fp:
             fp.write(summary)
-    if report["status"] in ("error", "conflict", "review_required"):
+    if report["status"] in ("error", "conflict"):
         raise SystemExit(1)
 
 
