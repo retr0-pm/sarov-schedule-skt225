@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "started_at": "2026-12-11T12:35:12.855864+00:00",
-  "run_id": "48783682436",
+  "started_at": "2026-12-11T13:06:44.864402+00:00",
+  "run_id": "48788720019",
   "run_attempt": "1",
-  "sha": "71bd9ff1308967e0c083d67ac029e097bf1afe46",
-  "manifest_fingerprint": "174b473da8fc10c33cbafc7d852e31840edf8a4a349f253bb4b33e40be0e74fc",
+  "sha": "1be1712205b84f8886139f60a9bdb1795301454d",
+  "manifest_fingerprint": "c6eccae9473968591004cff9e824f09cababc3c4024f3f502a497b50c278b2a7",
   "validation": "verified",
   "expected": 26,
   "managed": 0,
@@ -18,6 +18,7 @@
   "changes": [],
   "planned": [],
   "retained_legacy": [],
+  "retained_uncertain": [],
   "mode": "off",
   "status": "disabled"
 }
