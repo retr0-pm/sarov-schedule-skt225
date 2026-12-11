@@ -1,103 +1,24 @@
 {
   "schema_version": 1,
-  "started_at": "2026-12-11T12:35:12.313462+00:00",
-  "run_id": "48783682411",
+  "started_at": "2026-12-11T13:06:42.486026+00:00",
+  "run_id": "48788719900",
   "run_attempt": "1",
-  "sha": "71bd9ff1308967e0c083d67ac029e097bf1afe46",
-  "manifest_fingerprint": "5b557f2e4960d97b564da0ed1c51d4e6c53365a528a516dabae319329d677436",
+  "sha": "1be1712205b84f8886139f60a9bdb1795301454d",
+  "manifest_fingerprint": "22fc81e089aed4d763865f8c7a3f2bcf009ff25898e8f7493d0beebddc96942d",
   "validation": "verified",
-  "expected": 34,
-  "managed": 34,
-  "created": 1,
-  "updated": 5,
+  "expected": 37,
+  "managed": 0,
+  "created": 0,
+  "updated": 0,
   "deleted": 0,
-  "unchanged": 28,
+  "unchanged": 0,
   "conflicts": 0,
-  "verified": true,
+  "verified": false,
   "errors": [],
-  "changes": [
-    {
-      "kind": "update",
-      "date": "2026-12-21",
-      "start": "15:00",
-      "subject": "Научно-исследовательская работа"
-    },
-    {
-      "kind": "update",
-      "date": "2026-12-21",
-      "start": "12:30",
-      "subject": "Научно-исследовательская работа"
-    },
-    {
-      "kind": "update",
-      "date": "2026-12-21",
-      "start": "09:00",
-      "subject": "Научно-исследовательская работа"
-    },
-    {
-      "kind": "update",
-      "date": "2026-12-21",
-      "start": "10:45",
-      "subject": "Научно-исследовательская работа"
-    },
-    {
-      "kind": "update",
-      "date": "2026-12-11",
-      "start": "18:30",
-      "subject": "Спецсеминар «Параллельные вычисления и анализ алгоритмов»"
-    },
-    {
-      "kind": "create",
-      "date": "2026-12-14",
-      "start": "15:00",
-      "subject": "Научно-исследовательская работа"
-    }
-  ],
-  "planned": [
-    {
-      "kind": "update",
-      "date": "2026-12-21",
-      "start": "15:00",
-      "subject": "Научно-исследовательская работа"
-    },
-    {
-      "kind": "update",
-      "date": "2026-12-21",
-      "start": "12:30",
-      "subject": "Научно-исследовательская работа"
-    },
-    {
-      "kind": "update",
-      "date": "2026-12-21",
-      "start": "09:00",
-      "subject": "Научно-исследовательская работа"
-    },
-    {
-      "kind": "update",
-      "date": "2026-12-21",
-      "start": "10:45",
-      "subject": "Научно-исследовательская работа"
-    },
-    {
-      "kind": "update",
-      "date": "2026-12-11",
-      "start": "18:30",
-      "subject": "Спецсеминар «Параллельные вычисления и анализ алгоритмов»"
-    },
-    {
-      "kind": "create",
-      "date": "2026-12-14",
-      "start": "15:00",
-      "subject": "Научно-исследовательская работа"
-    }
-  ],
-  "retained_legacy": [
-    {
-      "kind": "retain",
-      "date": "2026-12-12",
-      "start": "10:45"
-    }
-  ],
-  "mode": "apply",
-  "status": "success"
+  "changes": [],
+  "planned": [],
+  "retained_legacy": [],
+  "retained_uncertain": [],
+  "mode": "off",
+  "status": "disabled"
 }
