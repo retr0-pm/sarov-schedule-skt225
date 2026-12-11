@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 from .profiles import SKT225, Profile
 from .public_schedule import PUBLIC_FORMAT
-from .rules import normalize_subject
+from .rules import apply_skt225_rules, is_practice, is_special_course, normalize_subject
 
 CALENDAR_ID = "f311eb844a8fcb81b18529a77e2ce85057a80d90d467bbe3b60b4202eb586da8@group.calendar.google.com"
 MOSCOW = ZoneInfo("Europe/Moscow")
@@ -154,6 +154,7 @@ class Plan:
     operations: list[Operation] = field(default_factory=list)
     conflicts: list[str] = field(default_factory=list)
     retained_legacy: list[Operation] = field(default_factory=list)
+    retained_uncertain: list[Operation] = field(default_factory=list)
 
 
 def matches(old: Existing, desired: dict) -> bool:
@@ -348,8 +349,13 @@ def build_plan(
         match_changes(plan, missing, stale, exact_only=True)
     match_changes(plan, missing, stale)
     if migration:
+        replace_exact_slots(plan, missing, stale, future, safe_weeks, skt225_alternatives_only=True)
+        uncertain_slots = [(moment(event["date"], event["start"]), moment(event["date"], event["end"]))
+                           for event in future.values() if event.get("unresolved_alternative")]
         for key, old in sorted(stale.items()):
-            if week_bounds(old.markers["week_id"])[1].weekday() != 6:
+            if any(start < old.end and old.start < end for start, end in uncertain_slots):
+                plan.retained_uncertain.append(Operation("retain", previous=stale.pop(key)))
+            elif week_bounds(old.markers["week_id"])[1].weekday() != 6:
                 plan.retained_legacy.append(Operation("retain", previous=stale.pop(key)))
     replace_exact_slots(plan, missing, stale, future, safe_weeks)
     plan.operations.extend(Operation("create", desired) for desired in missing.values())
@@ -396,7 +402,7 @@ def match_changes(plan: Plan, missing: dict[str, dict], stale: dict[str, Existin
 
 def replace_exact_slots(
     plan: Plan, missing: dict[str, dict], stale: dict[str, Existing],
-    future: dict[str, dict], safe_weeks: set[str],
+    future: dict[str, dict], safe_weeks: set[str], *, skt225_alternatives_only: bool = False,
 ) -> None:
     """Use the verified schedule for a one-to-one replacement at the same time."""
     slots = {key: (moment(event["date"], event["start"]), moment(event["date"], event["end"]))
@@ -411,5 +417,18 @@ def replace_exact_slots(
         candidates = stale_slots.get(slot, [])
         if desired_counts[slot] != 1 or len(candidates) != 1 or future[key]["week_id"] not in safe_weeks:
             continue
+        if skt225_alternatives_only:
+            desired, old = missing[key], stale[candidates[0]]
+            old_subject = old.raw["summary"]
+            old_type = human_field(old.raw, "Тип занятия")
+            old_practice = is_practice(old_subject, old_type)
+            old_course = is_special_course(old_subject)
+            if not (
+                (desired.get("unresolved_alternative") and (old_practice or old_course))
+                or (is_special_course(desired["subject"]) and old_practice)
+                or (is_practice(desired["subject"], desired["lesson_type"]) and old_course
+                    and not apply_skt225_rules(old_subject, old_type).include)
+            ):
+                continue
         old = stale.pop(candidates[0])
         plan.operations.append(Operation("update", missing.pop(key), old))

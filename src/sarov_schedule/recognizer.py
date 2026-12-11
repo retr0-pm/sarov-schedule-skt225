@@ -12,7 +12,7 @@ from typing import Any, Iterable, Sequence
 from .fetcher import FetchError
 from .profiles import SKT225, Profile
 from .public_schedule import PUBLIC_FORMAT, read_week, week_dates
-from .rules import apply_skt225_rules, apply_vm126_rules, normalize_subject
+from .rules import apply_skt225_rules, apply_vm126_rules, is_practice, is_special_course, normalize_subject
 
 GROUP = SKT225.group
 TIMEZONE = "Europe/Moscow"
@@ -560,6 +560,31 @@ def _load_previous_schedule(path: Path | None) -> tuple[dict[str, Any] | None, s
     return data, digest
 
 
+def filter_public_skt225(events: list[dict[str, Any]]) -> list[str | None]:
+    decisions = [apply_skt225_rules(event["subject"], event["lesson_type"]) for event in events]
+    accepted_courses = defaultdict(list)
+    for event, decision in zip(events, decisions):
+        if decision.include and is_special_course(event["subject"]) and not event.get("unresolved_alternative"):
+            slot = (event["date"], event["lesson_number"], event.get("subgroup"))
+            accepted_courses[slot].append(event)
+
+    exclusions: list[str | None] = []
+    for event, decision in zip(events, decisions):
+        if event.get("unresolved_alternative"):
+            exclusions.append(None)
+            continue
+        slot = (event["date"], event["lesson_number"], event.get("subgroup"))
+        if not decision.include:
+            exclusions.append(decision.reason)
+        elif not is_special_course(event["subject"]) and is_practice(event["subject"], event["lesson_type"]) and any(
+            event["start"] < course["end"] and course["start"] < event["end"] for course in accepted_courses[slot]
+        ):
+            exclusions.append("special_course_has_priority")
+        else:
+            exclusions.append(None)
+    return exclusions
+
+
 def build_schedule(
     output_dir: Path,
     manifest: dict[str, Any],
@@ -617,15 +642,19 @@ def build_schedule(
         week_id = _week_id(dates)
         included_for_week: list[dict[str, Any]] = []
         excluded_for_week: list[dict[str, Any]] = []
-        for event in raw_events:
+        if profile == SKT225 and is_public:
+            reasons = filter_public_skt225(raw_events)
+        else:
+            if profile == SKT225:
+                decisions = [apply_skt225_rules(e["subject"], e["lesson_type"]) for e in raw_events]
+            else:
+                decisions = [apply_vm126_rules(e["subject"], e["lesson_type"], teacher=e.get("teacher"))
+                             for e in raw_events]
+            reasons = [None if decision.include else decision.reason for decision in decisions]
+        for event, reason in zip(raw_events, reasons):
             event[source_hash] = sha256
             event["week_id"] = week_id
-            subject, lesson_type = event["subject"], event.get("lesson_type")
-            if profile == SKT225:
-                decision = apply_skt225_rules(subject, lesson_type)
-            else:
-                decision = apply_vm126_rules(subject, lesson_type, teacher=event.get("teacher"))
-            if decision.include:
+            if reason is None:
                 included_for_week.append(event)
             else:
                 excluded_for_week.append(
@@ -634,7 +663,7 @@ def build_schedule(
                         "date": event["date"],
                         "lesson_number": event["lesson_number"],
                         "subject": event["subject"],
-                        "reason": decision.reason,
+                        "reason": reason,
                         source_name: filename,
                         "source_locator": event["source_locator"],
                     }

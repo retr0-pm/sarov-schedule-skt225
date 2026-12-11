@@ -162,3 +162,74 @@ class PublicScheduleTests(unittest.TestCase):
             self.assertEqual([item["subject"] for item in schedule["events"]], ["Общая пара"])
             self.assertEqual(len(schedule["exclusions"]), 2)
         self.assertFalse(apply_skt225_rules("Особенности нейронных сетей").include)
+
+    def test_skt225_keeps_practice_from_notes_for_the_filtered_course(self):
+        excluded = lesson("СПЕЦКУРС Нелинейные дифференциальные уравнения", group="СКТ",
+                          teacher="Аристов Анатолий Игоревич", details="Научно-исследовательская работа ВНИИЭФ")
+        practice = lesson("Научно-исследовательская работа", group="СКТ", details="ВНИИЭФ")
+        practice.update(room="", slot={"number": "4", "start": "15:00:00", "end": "16:35:00"})
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "schedule"
+            fetch_public_schedule(path, SKT225, downloader=ScheduleSource([excluded, practice]), today=TODAY)
+            write_schedule(path, profile=SKT225)
+            schedule = load_schedule(path, SCHEMA, SKT225)
+        self.assertEqual([(item["subject"], item["start"], item["room"], item["teacher"])
+                          for item in schedule["events"]], [
+            ("Научно-исследовательская работа", "10:45", "ВНИИЭФ", None),
+            ("Научно-исследовательская работа", "15:00", "ВНИИЭФ", None),
+        ])
+        self.assertEqual([item["reason"] for item in schedule["exclusions"]], ["excluded_subject"])
+
+    def test_skt225_prefers_allowed_course_only_in_its_slot(self):
+        course = lesson("СПЕЦКУРС Основы теории графов", group="СКТ",
+                        details="Научно-исследовательская работа ВНИИЭФ")
+        practice = lesson("Научно-исследовательская работа", group="СКТ", details="ВНИИЭФ")
+        practice["room"] = ""
+        later = {**practice, "slot": {"number": "4", "start": "15:00:00", "end": "16:35:00"}}
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "schedule"
+            fetch_public_schedule(path, SKT225, downloader=ScheduleSource([course, practice, later]), today=TODAY)
+            write_schedule(path, profile=SKT225)
+            schedule = load_schedule(path, SCHEMA, SKT225)
+        self.assertEqual([(item["subject"], item["start"]) for item in schedule["events"]], [
+            ("СПЕЦКУРС Основы теории графов", "10:45"), ("Научно-исследовательская работа", "15:00"),
+        ])
+        self.assertEqual([item["reason"] for item in schedule["exclusions"]], ["special_course_has_priority"])
+        desired = schedule["events"][0]
+        old = {**desired, "source_id": "skt225-v3-" + "a" * 24,
+               "week_id": "2026-12-14/2026-12-19", "subject": "Научно-исследовательская работа"}
+        current = [{**payload(old), "id": "legacy", "etag": '"test"', "status": "confirmed"}]
+        plan = build_plan(schedule, current, datetime(2026, 12, 11, tzinfo=timezone.utc))
+        self.assertEqual(plan.conflicts, [])
+        self.assertEqual([operation.kind for operation in plan.operations], ["update", "create"])
+        self.assertEqual(plan.operations[0].previous.raw["id"], "legacy")
+
+    def test_skt225_preserves_the_full_entry_when_practice_cannot_be_separated(self):
+        notes = "Возможно, практика или НИР для части группы; уточнение будет позже"
+        combined = lesson("СПЕЦКУРС Решение НДУ", group="СКТ", details=notes, teacher="Аристов Анатолий Игоревич")
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "schedule"
+            fetch_public_schedule(path, SKT225, downloader=ScheduleSource([combined]), today=TODAY)
+            write_schedule(path, profile=SKT225)
+            schedule = load_schedule(path, SCHEMA, SKT225)
+        event, = schedule["events"]
+        self.assertTrue(event["unresolved_alternative"])
+        self.assertEqual(event["subject"], combined["title"])
+        body = payload(event)
+        for value in (notes, combined["teacher"], combined["room"]):
+            self.assertIn(value, str(body))
+        self.assertEqual(schedule["exclusions"], [])
+
+        current = []
+        for index, title in enumerate(("Научно-исследовательская работа", "Производственная практика"), 1):
+            old = {**event, "source_id": f"skt225-v3-{index:024x}", "subject": title,
+                   "week_id": "2026-12-14/2026-12-19", "public_details": None}
+            current.append({**payload(old), "id": f"legacy{index}", "etag": '"test"', "status": "confirmed"})
+        fake = FakeCalendar(current)
+        clock = lambda: datetime(2026, 12, 11, tzinfo=timezone.utc)
+        result, again = report(), report()
+        reconcile(fake, schedule, "apply", result, clock=clock)
+        reconcile(fake, schedule, "apply", again, clock=clock)
+        self.assertEqual((result["status"], result["created"], result["deleted"]), ("success", 1, 0))
+        self.assertEqual(len(result["retained_uncertain"]), 2)
+        self.assertEqual(again["planned"], [])
