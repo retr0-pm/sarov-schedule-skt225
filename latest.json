@@ -1,14 +1,12 @@
 {
   "schema_version": 1,
-  "started_at": "2026-12-10T22:58:03Z",
-  "run_id": "48667667809",
+  "started_at": "2026-12-11T05:07:51.318197+00:00",
+  "run_id": "48718297708",
   "run_attempt": "1",
-  "sha": "7841f5b625a74c7e12828fd9277c09f92a3ab10a",
-  "mode": "off",
-  "status": "error",
-  "validation": "failed",
-  "manifest_fingerprint": null,
-  "expected": 0,
+  "sha": "fc753bc58b56421b1faace25c55e952cb8bc2787",
+  "manifest_fingerprint": "178aa695c58db0a733d5fc3355e4026077ab5222f8ffe1d79903aab771d51848",
+  "validation": "verified",
+  "expected": 34,
   "managed": 0,
   "created": 0,
   "updated": 0,
@@ -16,9 +14,9 @@
   "unchanged": 0,
   "conflicts": 0,
   "verified": false,
-  "errors": [
-    "upstream_or_configuration_failed"
-  ],
+  "errors": [],
   "changes": [],
-  "planned": []
+  "planned": [],
+  "mode": "off",
+  "status": "disabled"
 }
