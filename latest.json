@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "started_at": "2026-12-11T12:05:14.606643+00:00",
-  "run_id": "48779004463",
+  "started_at": "2026-12-11T12:13:46.860084+00:00",
+  "run_id": "48780305229",
   "run_attempt": "1",
-  "sha": "37bd4ded6be895cbb92a5aadba5da762ad729fef",
+  "sha": "40ae9d710e6ae15a8161c96c765a6e1dd8f95146",
   "manifest_fingerprint": "c56587c9e4c9847b2dcf4ab387f2add0eee6e61241ff9b5c33e4e371b8653285",
   "validation": "verified",
   "expected": 34,
@@ -12,55 +12,40 @@
   "updated": 0,
   "deleted": 0,
   "unchanged": 28,
-  "conflicts": 0,
+  "conflicts": 1,
   "verified": false,
   "errors": [
-    "pdf_migration_cancellation_requires_review"
+    "retained_legacy_event_overlaps_schedule"
   ],
   "changes": [],
-  "planned": [
+  "planned": [],
+  "retained_legacy": [
     {
-      "kind": "update",
+      "kind": "retain",
       "date": "2026-12-21",
-      "start": "15:00",
-      "subject": "Научно-исследовательская работа"
+      "start": "12:30"
     },
     {
-      "kind": "update",
+      "kind": "retain",
       "date": "2026-12-21",
-      "start": "12:30",
-      "subject": "Научно-исследовательская работа"
+      "start": "15:00"
     },
     {
-      "kind": "update",
-      "date": "2026-12-21",
-      "start": "09:00",
-      "subject": "Научно-исследовательская работа"
-    },
-    {
-      "kind": "update",
-      "date": "2026-12-21",
-      "start": "10:45",
-      "subject": "Научно-исследовательская работа"
-    },
-    {
-      "kind": "update",
-      "date": "2026-12-11",
-      "start": "18:30",
-      "subject": "Спецсеминар «Параллельные вычисления и анализ алгоритмов»"
-    },
-    {
-      "kind": "create",
-      "date": "2026-12-14",
-      "start": "15:00",
-      "subject": "Научно-исследовательская работа"
-    },
-    {
-      "kind": "delete",
+      "kind": "retain",
       "date": "2026-12-12",
+      "start": "10:45"
+    },
+    {
+      "kind": "retain",
+      "date": "2026-12-21",
+      "start": "09:00"
+    },
+    {
+      "kind": "retain",
+      "date": "2026-12-21",
       "start": "10:45"
     }
   ],
-  "mode": "apply",
-  "status": "review_required"
+  "mode": "dry-run",
+  "status": "conflict"
 }
