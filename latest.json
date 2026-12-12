@@ -1,46 +1,46 @@
 {
   "schema_version": 1,
-  "started_at": "2026-12-12T05:59:03.749526+00:00",
-  "run_id": "48939054781",
+  "started_at": "2026-12-12T22:30:42.071983+00:00",
+  "run_id": "49034664346",
   "run_attempt": "1",
   "sha": "1be1712205b84f8886139f60a9bdb1795301454d",
-  "manifest_fingerprint": "c6eccae9473968591004cff9e824f09cababc3c4024f3f502a497b50c278b2a7",
+  "manifest_fingerprint": "93a1bcdee3d07b81f43fe6f85d91e130c6500206d1a595b01f23127e9df1d9d2",
   "validation": "verified",
-  "expected": 25,
+  "expected": 23,
   "managed": 23,
-  "created": 2,
-  "updated": 0,
+  "created": 0,
+  "updated": 2,
   "deleted": 0,
-  "unchanged": 23,
+  "unchanged": 21,
   "conflicts": 0,
   "verified": true,
   "errors": [],
   "changes": [
     {
-      "kind": "create",
+      "kind": "update",
       "date": "2026-12-15",
       "start": "15:00",
-      "subject": "Встреча с генеральным директором Государственной корпорации \"Росатом\" А. Е. Лихачевым"
+      "subject": "Встреча с генеральным директором Государственной корпорации \"Росатом\" А.Е. Лихачёвым"
     },
     {
-      "kind": "create",
-      "date": "2026-12-17",
+      "kind": "update",
+      "date": "2026-12-15",
       "start": "16:45",
-      "subject": "Иностранный язык"
+      "subject": "Спецсеминар Вычислительная гидродинамика (первый курс)"
     }
   ],
   "planned": [
     {
-      "kind": "create",
+      "kind": "update",
       "date": "2026-12-15",
       "start": "15:00",
-      "subject": "Встреча с генеральным директором Государственной корпорации \"Росатом\" А. Е. Лихачевым"
+      "subject": "Встреча с генеральным директором Государственной корпорации \"Росатом\" А.Е. Лихачёвым"
     },
     {
-      "kind": "create",
-      "date": "2026-12-17",
+      "kind": "update",
+      "date": "2026-12-15",
       "start": "16:45",
-      "subject": "Иностранный язык"
+      "subject": "Спецсеминар Вычислительная гидродинамика (первый курс)"
     }
   ],
   "retained_legacy": [],
