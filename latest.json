@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "started_at": "2026-12-15T14:03:01.153667+00:00",
-  "run_id": "49557915367",
+  "started_at": "2026-12-16T07:00:06.792052+00:00",
+  "run_id": "49739676875",
   "run_attempt": "1",
   "sha": "1be1712205b84f8886139f60a9bdb1795301454d",
-  "manifest_fingerprint": "48699cc04282921fb16758cd56a4f93a7c9def30671c294dd4e077ab66e485f6",
+  "manifest_fingerprint": "05bc50368abbbf63440d6fb109f73c07a878a76f6c3454302416c25b0d8cb706",
   "validation": "verified",
   "expected": 28,
   "managed": 28,
