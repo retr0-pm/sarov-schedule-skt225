@@ -1,36 +1,22 @@
 {
   "schema_version": 1,
-  "started_at": "2026-12-17T13:31:43.742673+00:00",
-  "run_id": "50064548367",
+  "started_at": "2026-12-17T19:09:23.514626+00:00",
+  "run_id": "50134453213",
   "run_attempt": "1",
   "sha": "1be1712205b84f8886139f60a9bdb1795301454d",
   "manifest_fingerprint": "3353425c340c56fd1cab3b3a64a8c6812fcc53f553dc21665b5e879ecd77cd5c",
   "validation": "verified",
-  "expected": 12,
+  "expected": 11,
   "managed": 11,
-  "created": 1,
+  "created": 0,
   "updated": 0,
   "deleted": 0,
   "unchanged": 11,
   "conflicts": 0,
   "verified": true,
   "errors": [],
-  "changes": [
-    {
-      "kind": "create",
-      "date": "2026-12-24",
-      "start": "12:30",
-      "subject": "Введение в прикладную математику"
-    }
-  ],
-  "planned": [
-    {
-      "kind": "create",
-      "date": "2026-12-24",
-      "start": "12:30",
-      "subject": "Введение в прикладную математику"
-    }
-  ],
+  "changes": [],
+  "planned": [],
   "retained_legacy": [],
   "retained_uncertain": [],
   "mode": "apply",
