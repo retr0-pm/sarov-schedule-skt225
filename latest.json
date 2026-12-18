@@ -1,22 +1,48 @@
 {
   "schema_version": 1,
-  "started_at": "2026-12-18T02:27:12.231529+00:00",
-  "run_id": "50209447349",
+  "started_at": "2026-12-18T09:46:00.627002+00:00",
+  "run_id": "50269268181",
   "run_attempt": "1",
   "sha": "1be1712205b84f8886139f60a9bdb1795301454d",
-  "manifest_fingerprint": "6fccec3c7c57307c1a8f0394268cad8f1d941f659d10ed1bfdfbd324b408b425",
+  "manifest_fingerprint": "284c0006485fe3a9623bca17c36e8cf9beaaebff9f489c7f4f7af772cab98134",
   "validation": "verified",
-  "expected": 22,
-  "managed": 22,
+  "expected": 19,
+  "managed": 19,
   "created": 0,
-  "updated": 0,
+  "updated": 2,
   "deleted": 0,
-  "unchanged": 22,
+  "unchanged": 17,
   "conflicts": 0,
   "verified": true,
   "errors": [],
-  "changes": [],
-  "planned": [],
+  "changes": [
+    {
+      "kind": "update",
+      "date": "2026-12-24",
+      "start": "15:00",
+      "subject": "История и методология прикладной математики и информатики"
+    },
+    {
+      "kind": "update",
+      "date": "2026-12-24",
+      "start": "16:45",
+      "subject": "История и методология прикладной математики и информатики"
+    }
+  ],
+  "planned": [
+    {
+      "kind": "update",
+      "date": "2026-12-24",
+      "start": "15:00",
+      "subject": "История и методология прикладной математики и информатики"
+    },
+    {
+      "kind": "update",
+      "date": "2026-12-24",
+      "start": "16:45",
+      "subject": "История и методология прикладной математики и информатики"
+    }
+  ],
   "retained_legacy": [],
   "retained_uncertain": [],
   "mode": "apply",
