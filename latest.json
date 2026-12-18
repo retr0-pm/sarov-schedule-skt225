@@ -1,46 +1,46 @@
 {
   "schema_version": 1,
-  "started_at": "2026-12-18T09:46:00.627002+00:00",
-  "run_id": "50269268181",
+  "started_at": "2026-12-18T16:20:39.350642+00:00",
+  "run_id": "50336644046",
   "run_attempt": "1",
   "sha": "1be1712205b84f8886139f60a9bdb1795301454d",
-  "manifest_fingerprint": "284c0006485fe3a9623bca17c36e8cf9beaaebff9f489c7f4f7af772cab98134",
+  "manifest_fingerprint": "18b4f3fa85ea1ad25ba6339c0ff2198a496ab8bf079e77938040ca269782c01a",
   "validation": "verified",
-  "expected": 19,
-  "managed": 19,
-  "created": 0,
-  "updated": 2,
+  "expected": 20,
+  "managed": 18,
+  "created": 2,
+  "updated": 0,
   "deleted": 0,
-  "unchanged": 17,
+  "unchanged": 18,
   "conflicts": 0,
   "verified": true,
   "errors": [],
   "changes": [
     {
-      "kind": "update",
-      "date": "2026-12-24",
-      "start": "15:00",
-      "subject": "История и методология прикладной математики и информатики"
+      "kind": "create",
+      "date": "2026-12-21",
+      "start": "18:30",
+      "subject": "СПЕЦКУРС Основы теории графов"
     },
     {
-      "kind": "update",
-      "date": "2026-12-24",
+      "kind": "create",
+      "date": "2026-12-21",
       "start": "16:45",
-      "subject": "История и методология прикладной математики и информатики"
+      "subject": "СПЕЦКУРС Основы теории графов"
     }
   ],
   "planned": [
     {
-      "kind": "update",
-      "date": "2026-12-24",
-      "start": "15:00",
-      "subject": "История и методология прикладной математики и информатики"
+      "kind": "create",
+      "date": "2026-12-21",
+      "start": "18:30",
+      "subject": "СПЕЦКУРС Основы теории графов"
     },
     {
-      "kind": "update",
-      "date": "2026-12-24",
+      "kind": "create",
+      "date": "2026-12-21",
       "start": "16:45",
-      "subject": "История и методология прикладной математики и информатики"
+      "subject": "СПЕЦКУРС Основы теории графов"
     }
   ],
   "retained_legacy": [],
