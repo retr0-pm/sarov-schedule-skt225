@@ -1,48 +1,22 @@
 {
   "schema_version": 1,
-  "started_at": "2026-12-18T16:20:39.350642+00:00",
-  "run_id": "50336644046",
+  "started_at": "2026-12-18T21:13:05.523424+00:00",
+  "run_id": "50389454439",
   "run_attempt": "1",
   "sha": "1be1712205b84f8886139f60a9bdb1795301454d",
   "manifest_fingerprint": "18b4f3fa85ea1ad25ba6339c0ff2198a496ab8bf079e77938040ca269782c01a",
   "validation": "verified",
   "expected": 20,
-  "managed": 18,
-  "created": 2,
+  "managed": 20,
+  "created": 0,
   "updated": 0,
   "deleted": 0,
-  "unchanged": 18,
+  "unchanged": 20,
   "conflicts": 0,
   "verified": true,
   "errors": [],
-  "changes": [
-    {
-      "kind": "create",
-      "date": "2026-12-21",
-      "start": "18:30",
-      "subject": "СПЕЦКУРС Основы теории графов"
-    },
-    {
-      "kind": "create",
-      "date": "2026-12-21",
-      "start": "16:45",
-      "subject": "СПЕЦКУРС Основы теории графов"
-    }
-  ],
-  "planned": [
-    {
-      "kind": "create",
-      "date": "2026-12-21",
-      "start": "18:30",
-      "subject": "СПЕЦКУРС Основы теории графов"
-    },
-    {
-      "kind": "create",
-      "date": "2026-12-21",
-      "start": "16:45",
-      "subject": "СПЕЦКУРС Основы теории графов"
-    }
-  ],
+  "changes": [],
+  "planned": [],
   "retained_legacy": [],
   "retained_uncertain": [],
   "mode": "apply",
