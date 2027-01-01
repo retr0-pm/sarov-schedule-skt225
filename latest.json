@@ -1,11 +1,13 @@
 {
   "schema_version": 1,
-  "started_at": "2026-12-31T21:54:47.624932+00:00",
-  "run_id": "53044384018",
+  "started_at": "2027-01-01T02:49:31Z",
+  "run_id": "53078087678",
   "run_attempt": "1",
   "sha": "1be1712205b84f8886139f60a9bdb1795301454d",
-  "manifest_fingerprint": "4d1f1ace557ee2c5a132a95d38f43da9a5fff162757157f1c5f6c39e427f263a",
-  "validation": "verified",
+  "mode": "off",
+  "status": "error",
+  "validation": "failed",
+  "manifest_fingerprint": null,
   "expected": 0,
   "managed": 0,
   "created": 0,
@@ -13,12 +15,10 @@
   "deleted": 0,
   "unchanged": 0,
   "conflicts": 0,
-  "verified": true,
-  "errors": [],
+  "verified": false,
+  "errors": [
+    "upstream_or_configuration_failed"
+  ],
   "changes": [],
-  "planned": [],
-  "retained_legacy": [],
-  "retained_uncertain": [],
-  "mode": "apply",
-  "status": "success"
+  "planned": []
 }
